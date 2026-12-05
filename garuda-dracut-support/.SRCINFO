@@ -1,6 +1,6 @@
 pkgbase = garuda-dracut-support
 	pkgdesc = Dracut support for Garuda Linux
-	pkgver = 1.9.1
+	pkgver = 1.9.2
 	pkgrel = 1
 	install = garuda-dracut-support.install
 	arch = any
@@ -28,7 +28,7 @@ pkgbase = garuda-dracut-support
 	sha256sums = f6e10566b400beb34a68148cad4cdf60beb6970560557f375c65ffd821b451b3
 	sha256sums = 2ff9f0f77b7c7bf66f32623bbcf4724d5a264a0bc7bc98726153f25c5231ff48
 	sha256sums = 06a5d72b1791ef98544cefa702c2c36ff1efb7390f1f5d8799c9df3dcfd57237
-	sha256sums = 94920f940b70191e772fbafc2c066cee12158ad8804797ced49c6ef7c24613ae
+	sha256sums = 57e5e6d4c1385008db5d5a65d7f3a264fd15fa4a3573d11c9e41fcd97d315de8
 	sha256sums = 4142113878ec352ec43907c9f40348206707d66ee3f94df20bbb34cdb9530d5d
 	sha256sums = ba8752c31ce8f01b8004ea78a0ef1e3177d5287092780cc2c1bbd8aaeaf1d052
 	sha256sums = 215aae0750e636435601f69acf70ae150c91e1f9d1e977fda9039bdbec92889c

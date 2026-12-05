@@ -5,4 +5,11 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-echo rebuild | /usr/share/libalpm/scripts/dracut-install-garuda
+status=0
+echo rebuild | /usr/share/libalpm/scripts/dracut-install-garuda || status=1
+
+# systemd-boot installs boot a UKI, which the initrds above do not update
+if [[ -x /usr/lib/garuda/kernel-install-uki ]]; then
+  /usr/lib/garuda/kernel-install-uki add || status=1
+fi
+exit $status
