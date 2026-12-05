@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# kmscon --oneshot exits 0 once bootvine ends, whatever its status, so a failure is kmscon's own
+(exec -a @kmscon /usr/bin/kmscon --vt=12 --switchvt --oneshot --no-issue --no-reset-env --no-mouse \
+  "--font-name=$BOOTVINE_TERMINAL_FONT" "--font-size=$BOOTVINE_TERMINAL_FONT_SIZE" \
+  --login -- /usr/bin/bootvine "$@") && exit
+# ExecStartPre stopped the console password agent for kmscon. Plain bootvine waits behind it when a prompt is already pending
+[[ $1 == --shutdown ]] || systemctl --no-block start systemd-ask-password-console.path
+exec -a @bootvine /usr/bin/bootvine "$@" <>/dev/tty12 >&0

@@ -1,7 +1,7 @@
 # Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
 
 pkgname=garuda-bootvine-kmscon
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 _nerdver=3.5.1
 pkgdesc="bootvine inside kmscon with JetBrainsMono Nerd Font Mono, in the initrd, stage 2 and at shutdown"
@@ -12,14 +12,16 @@ depends=('bootvine' 'kmscon')
 optdepends=('garuda-dracut-support: bootvine inside kmscon in the dracut initrd')
 conflicts=('garuda-dracut-support<1.9.1')
 source=("jetbrainsmono-$_nerdver.tar.xz::https://github.com/ryanoasis/nerd-fonts/releases/download/v$_nerdver/JetBrainsMono.tar.xz"
+  bootvine-kmscon
   bootvine-kmscon.conf
   bootvine-shutdown-kmscon.conf
   module-setup.sh
   11-garuda-bootvine-kmscon.conf)
 sha256sums=('04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf'
-  '6645bc8fd30d470fb387e3c812ad6b61d5acee4d4010b542efc2fc8193d28cd6'
-  '4ff2b540ee5160225900a0339de272c0e51ce31df3a7c8e49e0feefe15cbcb72'
-  'e5bb890de4eb0a7ac7c10b4a4bb50244b87b8c80d89ac895b14037e4c675a630'
+  'd3b33dd76b42eaaba00a65c81096a78da7c1a216d5a65524a60a6e681bde0661'
+  'bf8736779777676c4067918b935bf6a80c5ffdb40d5e74bbb01796fcca880605'
+  '1e22330b00a2e7aa16aa6753f9a150b399aeabdc040f863c96b1d5b450f4ddd8'
+  '62514ebba63eb0ded6220e9101afc29fb90abda5deece8972fee9682e01faad7'
   'a1fa0910dc6b80148172e43e903340505685683f1bb8acd377e863f3cb136a3d')
 
 package() {
@@ -27,6 +29,7 @@ package() {
   install -Dm644 JetBrainsMonoNerdFontMono-{Regular,Bold}.ttf -t "$pkgdir/usr/share/fonts/$pkgname"
   install -Dm644 OFL.txt -t "$pkgdir/usr/share/licenses/$pkgname"
 
+  install -Dm755 bootvine-kmscon -t "$pkgdir/usr/lib/garuda"
   install -Dm644 bootvine-kmscon.conf "$pkgdir/usr/lib/systemd/system/bootvine.service.d/50-garuda-kmscon.conf"
   install -Dm644 bootvine-shutdown-kmscon.conf "$pkgdir/usr/lib/systemd/system/bootvine-shutdown.service.d/50-garuda-kmscon.conf"
 

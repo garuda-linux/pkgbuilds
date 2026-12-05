@@ -16,7 +16,7 @@ install() {
   xkb_dir=$(realpath /usr/share/X11/xkb)
   mapfile -t xkb < <(find "$xkb_dir" -type f)
 
-  inst_multiple kmscon /usr/lib/kmscon/mod-freetype.so /etc/fonts/fonts.conf \
+  inst_multiple bash kmscon /usr/lib/garuda/bootvine-kmscon /usr/lib/kmscon/mod-freetype.so /etc/fonts/fonts.conf \
     "$systemdsystemunitdir/bootvine.service.d/50-garuda-kmscon.conf" \
     "${fonts[@]}" "${xkb[@]}"
   [[ $xkb_dir == /usr/share/X11/xkb ]] || inst_symlink /usr/share/X11/xkb
