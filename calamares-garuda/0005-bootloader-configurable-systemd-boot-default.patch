@@ -1,0 +1,42 @@
+Subject: [PATCH] bootloader: configurable default entry of systemd-boot
+
+- loaderDefault sets the "default" option of loader.conf, for example
+  "@saved". Without it the module writes "<machine-id>*" as before. A
+  "default" line in loaderEntries would be a second one.
+---
+--- a/src/modules/bootloader/main.py
++++ b/src/modules/bootloader/main.py
+@@ -283,7 +283,8 @@
+         loader_entries = []
+         pass
+ 
+-    lines = [f"default {machine_id}*"]
++    loader_default = libcalamares.job.configuration.get("loaderDefault") or f"{machine_id}*"
++    lines = [f"default {loader_default}"]
+ 
+     lines.extend(loader_entries)
+ 
+--- a/src/modules/bootloader/bootloader.conf
++++ b/src/modules/bootloader/bootloader.conf
+@@ -23,6 +23,11 @@
+ kernelSearchPath: "/usr/lib/modules"
+ kernelPattern: "^vmlinuz.*"
+ 
++# loaderDefault is the "default" option of loader.conf for systemd-boot, for
++# example "@saved" to boot the last booted entry again. Without it the default
++# is the entries of the new system's machine ID, "<machine-id>*".
++# loaderDefault: "@saved"
++
+ # loaderEntries is an array of options to add to loader.conf for systemd-boot
+ # please note that the "default" option is added programmatically
+ loaderEntries:
+--- a/src/modules/bootloader/bootloader.schema.yaml
++++ b/src/modules/bootloader/bootloader.schema.yaml
+@@ -12,6 +12,7 @@
+     kernelName:  { type: string }
+     kernelParams: { type: array, items: { type: string } }
+     kernelPattern: { type: string }
++    loaderDefault: { type: string }
+     loaderEntries: { type: array, items: { type: string } }
+     refindKernelList: { type: array, items: { type: string } }
+ 
