@@ -1,0 +1,6 @@
+# 0.1.3 switches the console back from a display manager that took it before bootvine saw it start
+if [[ "$(vercmp 0.2.0 "$pkgver")" -gt 0 ]]; then
+  pkgver=0.2.0
+  source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+  sha256sums=('d9e2981ec7fb8bf3ef39727604fb148905b57a2403902a7d5a85d1c729ccf9e7')
+fi
