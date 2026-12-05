@@ -18,9 +18,12 @@ YES=false
 DRY=false
 for arg in "$@"; do
   case "$arg" in
-    --yes|-y) YES=true ;;
-    --dry-run|-n) DRY=true ;;
-    *) echo "Unknown option: $arg (use --dry-run/-n or --yes/-y)" >&2; exit 1 ;;
+  --yes | -y) YES=true ;;
+  --dry-run | -n) DRY=true ;;
+  *)
+    echo "Unknown option: $arg (use --dry-run/-n or --yes/-y)" >&2
+    exit 1
+    ;;
   esac
 done
 
@@ -39,9 +42,26 @@ if ! $HAS_SUBSYSTEM && ! $HAS_NIX; then
   exit 0
 fi
 
+# systemd-boot hosts boot the subsystem from a copy of its kernel and initrd on $BOOT
+SDBOOT_ENTRY="loader/entries/garuda-nix.conf"
+SDBOOT_DIR="garuda-nix"
+SDBOOT_BOOT=""
+if bootctl is-installed --graceful >/dev/null 2>&1; then
+  SDBOOT_BOOT="$(bootctl --print-boot-path 2>/dev/null || true)"
+fi
+
+# $1 is the systemd-boot $BOOT path (the ESP, or XBOOTLDR if present)
+remove_sdboot_entry() {
+  [ -n "$1" ] && [ -d "$1" ] || return 0
+  rm -f "$1/$SDBOOT_ENTRY" "$1/$SDBOOT_ENTRY.tmp"
+  rm -rf "${1:?}/$SDBOOT_DIR"
+}
+
 step "This will delete:"
 if $HAS_SUBSYSTEM; then echo "  - subvolume @nix-subsystem"; fi
 if $HAS_NIX; then echo "  - subvolume @nix"; fi
+if [ -n "$SDBOOT_BOOT" ] && [ -e "$SDBOOT_BOOT/$SDBOOT_ENTRY" ]; then echo "  - systemd-boot entry $SDBOOT_BOOT/$SDBOOT_ENTRY"; fi
+if [ -n "$SDBOOT_BOOT" ] && [ -d "$SDBOOT_BOOT/$SDBOOT_DIR" ]; then echo "  - kernel and initrd in $SDBOOT_BOOT/$SDBOOT_DIR"; fi
 
 if $DRY; then
   echo "Dry run - nothing was changed."
@@ -57,6 +77,13 @@ if ! $YES; then
 fi
 
 echo
+# Before the subvolumes go, so a failed uninstall never leaves an entry
+# that boots into a deleted system
+if [ -n "$SDBOOT_BOOT" ]; then
+  step "Removing Garuda Nix Subsystem systemd-boot entry"
+  remove_sdboot_entry "$SDBOOT_BOOT"
+fi
+
 step "Uninstalling Nix"
 if [ -x /nix/nix-installer ]; then
   /nix/nix-installer uninstall --no-confirm || true
@@ -66,20 +93,20 @@ fi
 
 step "Unmounting subsystem subvolumes"
 while IFS= read -r mnt; do
-  umount "$mnt" 2>/dev/null || umount -l "$mnt" 2>/dev/null \
-    || echo "warning: could not unmount $mnt" >&2
+  umount "$mnt" 2>/dev/null || umount -l "$mnt" 2>/dev/null ||
+    echo "warning: could not unmount $mnt" >&2
 done < <(tac /proc/mounts | awk '$3 == "btrfs" && match($4, /subvol=\/@nix(-subsystem)?(,|$)/) {print $2}')
 
 umount /nix 2>/dev/null || umount -l /nix 2>/dev/null || true
 
 # Delete nested subvolumes/snapshots deepest-first ($1 relative to fs root)
 delete_nested() {
-  btrfs subvolume list -o "$MNT_DIR/$1" 2>/dev/null | awk '{print $NF}' \
-    | awk -F/ '{print (NF-1) " " $0}' | sort -rn | cut -d' ' -f2- \
-    | while IFS= read -r sub; do
-        btrfs property set -ts "$MNT_DIR/$sub" ro false 2>/dev/null || true
-        btrfs subvolume delete "$MNT_DIR/$sub"
-      done
+  btrfs subvolume list -o "$MNT_DIR/$1" 2>/dev/null | awk '{print $NF}' |
+    awk -F/ '{print (NF-1) " " $0}' | sort -rn | cut -d' ' -f2- |
+    while IFS= read -r sub; do
+      btrfs property set -ts "$MNT_DIR/$sub" ro false 2>/dev/null || true
+      btrfs subvolume delete "$MNT_DIR/$sub"
+    done
 }
 
 if $HAS_SUBSYSTEM; then

@@ -1,22 +1,22 @@
-  # Maintainer: TNE <tne @t garudalinux d0t org>
-  # Maintainer: Nico <dr460nf1r3 @t garudalinux d0t org>
+# Maintainer: TNE <tne @t garudalinux d0t org>
+# Maintainer: Nico <dr460nf1r3 @t garudalinux d0t org>
 
-  pkgname=garuda-nix-subsystem
-  pkgdesc="Creates and manages the Garuda Nix Subsystem"
-  pkgver=1.3.1
-  pkgrel=1
-  arch=('any')
-  license=('GPL')
-  depends=('coreutils' 'curl' 'git' 'python' 'wget')
-  source=("garuda-nix-subsystem" "updater" "installer" "uninstaller")
+pkgname=garuda-nix-subsystem
+pkgdesc="Creates and manages the Garuda Nix Subsystem"
+pkgver=1.4.0
+pkgrel=1
+arch=('any')
+license=('GPL')
+depends=('coreutils' 'curl' 'git' 'python' 'wget')
+source=("garuda-nix-subsystem" "updater" "installer" "uninstaller")
 sha512sums=('c9499aa39c7ae02e6ea89bd0d5ec2253ba0df3b8be0102d1e7271ec510f6686dd14840234df76747827813a94c9e94dd95eeb49ca8542132357f8fcd0e0ee161'
-            'd9eaee81c40e68fb0661706d247f65627caf9c118061835b53913d33d65bf1e8b0668b7e4f7717bcb3b5e6f726fb50a32a49535560b94d4e9f496a53ba356213'
-            '1a82c3f8f762a95293e05da5d674cce9425d15a5030570d74c619a0ea5f048c52c6e8dc6978745f7f50b144313b43b145a6f21dbf65501b84785ee481ac9044e'
-            'fb6628e1c7db822e96c19b3cfe0198d3956fb6da791a2a83425101583783316203473af787a6ca33511284185c3938c97395625433be55fc8137c4375a3c9132')
+  'd9eaee81c40e68fb0661706d247f65627caf9c118061835b53913d33d65bf1e8b0668b7e4f7717bcb3b5e6f726fb50a32a49535560b94d4e9f496a53ba356213'
+  '1a82c3f8f762a95293e05da5d674cce9425d15a5030570d74c619a0ea5f048c52c6e8dc6978745f7f50b144313b43b145a6f21dbf65501b84785ee481ac9044e'
+  '39de7ea571b950782335bc4c70be099270dd1b1c49b7f5860c7c49f31cf39ae2847238ec908ea7894279da0147ad2d135655534510267d3d5091d90972c73e11')
 
-  package() {
-    install -Dm755 updater "$pkgdir"/usr/lib/garuda/garuda-nix-subsystem/updater
-    install -Dm755 installer "$pkgdir"/usr/lib/garuda/garuda-nix-subsystem/installer
-    install -Dm755 uninstaller "$pkgdir"/usr/lib/garuda/garuda-nix-subsystem/uninstaller
-    install -Dm755 garuda-nix-subsystem "$pkgdir"/usr/bin/garuda-nix-subsystem
-  }
+package() {
+  install -Dm755 updater "$pkgdir"/usr/lib/garuda/garuda-nix-subsystem/updater
+  install -Dm755 installer "$pkgdir"/usr/lib/garuda/garuda-nix-subsystem/installer
+  install -Dm755 uninstaller "$pkgdir"/usr/lib/garuda/garuda-nix-subsystem/uninstaller
+  install -Dm755 garuda-nix-subsystem "$pkgdir"/usr/bin/garuda-nix-subsystem
+}
