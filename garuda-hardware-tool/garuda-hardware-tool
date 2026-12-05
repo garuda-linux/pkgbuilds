@@ -1,35 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ -t 1 && -t 2 && ! -v NO_COLOR ]]; then
+    RED=$'\033[1;31m'
+    GREEN=$'\033[1;32m'
+    BLUE=$'\033[1;34m'
+    RESET=$'\033[0m'
+else
+    RED="" GREEN="" BLUE="" RESET=""
+fi
+
 print_usage() {
-    echo -e "\033[1;34mUsage: $0 [OPTIONS]\033[0m"
-    echo -e "\033[1;34mOptions:\033[0m"
-    echo -e "  --help, -h            Show this help message."
-    echo -e "  --nonfree             Install non-free drivers."
-    echo -e "  --free                Install free drivers only."
-    echo -e "  --noconfirm           Do not prompt for confirmation during installation."
-    echo -e "  --check               Print any missing hardware profiles."
-    echo -e "\033[1;34mEither --nonfree or --free must be specified.\033[0m"
+    printf '%s\n' \
+        "${BLUE}Usage: $0 [OPTIONS]${RESET}" \
+        "${BLUE}Options:${RESET}" \
+        "  --help, -h            Show this help message." \
+        "  --nonfree             Install non-free drivers." \
+        "  --free                Install free drivers only." \
+        "  --noconfirm           Do not prompt for confirmation during installation." \
+        "  --check               Print any missing hardware profiles." \
+        "                        Implies --nonfree unless --free is given." \
+        "${BLUE}Either --nonfree or --free must be specified.${RESET}"
 }
 
 print_log() {
     if [[ ! -v CHECK_ONLY ]]; then
-        echo -e "${1}"
+        printf '%s\n' "$1"
     fi
 }
 
 print_error() {
     if [[ ! -v CHECK_ONLY ]]; then
-        echo -e "${1}" >&2
+        printf '%s\n' "$1" >&2
     fi
 }
 
 # Parse CLI options
 PARAMETERS=("$@")
-PARSED_OPTIONS=$(getopt --options="h" --longoptions="help,nonfree,free,pacmanconfig:,noconfirm,sync,check" --name "$0" -- "${PARAMETERS[@]}")
-# shellcheck disable=SC2181
-if [[ $? -ne 0 ]]; then
-  print_error "\033[1;31m\nFailed to parse CLI options\n\033[0m"
+if ! PARSED_OPTIONS=$(getopt --options="h" --longoptions="help,nonfree,free,pacmanconfig:,noconfirm,sync,check" --name "$0" -- "${PARAMETERS[@]}"); then
+  print_error "${RED}Failed to parse CLI options${RESET}"
+  exit 2
 fi
 eval set -- "$PARSED_OPTIONS"
 while true; do
@@ -74,20 +84,24 @@ while true; do
 done
 
 if [[ ! -v NONFREE ]]; then
-    print_usage
-    exit 0
+    if [[ -v CHECK_ONLY ]]; then
+        NONFREE=1
+    else
+        print_usage >&2
+        exit 2
+    fi
 fi
 
 # Double check that we are running as root
 if [[ $EUID -ne 0 ]] && [[ ! -v CHECK_ONLY ]]; then
-    echo -e "\033[1;31mThe Garuda Hardware Tool must be run as root.\033[0m" >&2
+    printf '%s\n' "${RED}The Garuda Hardware Tool must be run as root.${RESET}" >&2
     exit 1
 fi
 
 # Packages that are pending installation
 packages=()
 
-print_log "\033[1;34mDetecting hardware...\033[0m"
+print_log "${BLUE}Detecting hardware...${RESET}"
 
 if [[ -x /usr/bin/Xorg ]]; then
     packages+=("garuda-hardware-profile-standard-x11")
@@ -127,7 +141,7 @@ if [[ -n "$gpu_devices" ]]; then
             model_1=${BASH_REMATCH[4]}
             model_2="${BASH_REMATCH[6]}"
 
-            print_log "\033[1;32mDetected GPU: Product: $manufacturer $model_1 $model_2, PCI ID: $pci_id, Vendor ID: $vendor_id\033[0m"
+            print_log "${GREEN}Detected GPU: Product: $manufacturer $model_1 $model_2, PCI ID: $pci_id, Vendor ID: $vendor_id${RESET}"
 
             # Detect nvidia
             if [[ "$vendor_id" == "10de" ]]; then
@@ -144,6 +158,9 @@ if [[ -n "$gpu_devices" ]]; then
                             NVIDIA=true
                             ;;
                     esac
+                # hwdata too old to name the card, so it is newer than any known family
+                elif [[ "$model_1" == "Device" ]]; then
+                    NVIDIA=true
                 fi
             fi
         fi
@@ -152,22 +169,22 @@ fi
 
 if [[ "$VIRT" == true ]]; then
     # If virtual machine, add the VM profile
-    print_log "\033[1;32mVirtual machine detected, added: \033[1;34mgaruda-hardware-profile-vm\033[0m\033[1;32m.\033[0m"
+    print_log "${GREEN}Virtual machine detected, added: ${BLUE}garuda-hardware-profile-vm${GREEN}.${RESET}"
     packages+=("garuda-hardware-profile-vm")
 fi
 
 if [[ "$NONFREE" == "1" ]]; then
     if [[ "$NVIDIA" == true ]]; then
         NVIDIA_PACKAGE="garuda-hardware-profile-nvidia"
-        print_log "\033[1;32mNVIDIA GPU detected, added: \033[1;34m${NVIDIA_PACKAGE}\033[0m\033[1;32m.\033[0m"
+        print_log "${GREEN}NVIDIA GPU detected, added: ${BLUE}${NVIDIA_PACKAGE}${GREEN}.${RESET}"
         packages+=("${NVIDIA_PACKAGE}")
     elif [[ "$NVIDIA_LEGACY" == true ]]; then
         LEGACY_NVIDIA_PACKAGE="garuda-hardware-profile-nvidia-580xx"
-        print_log "\033[1;32mNVIDIA GPU detected, added: \033[1;34m${LEGACY_NVIDIA_PACKAGE}\033[0m\033[1;32m.\033[0m"
+        print_log "${GREEN}NVIDIA GPU detected, added: ${BLUE}${LEGACY_NVIDIA_PACKAGE}${GREEN}.${RESET}"
         packages+=("${LEGACY_NVIDIA_PACKAGE}")
     fi
 elif [[ "$NVIDIA" == true ]] || [[ "$NVIDIA_LEGACY" == true ]]; then
-    print_log "\033[1;31mNVIDIA GPU detected, but --free specified. Skipping NVIDIA driver installation.\033[0m"
+    print_log "${RED}NVIDIA GPU detected, but --free specified. Skipping NVIDIA driver installation.${RESET}"
 fi
 
 PACMAN_PARAMS=()
@@ -184,23 +201,23 @@ if [[ ${#packages[@]} -gt 0 ]]; then
         pacman "${PACMAN_PARAMS[@]}" -Sy
     fi
 
-    existing_packages=($(comm -12 <(pacman ${PACMAN_PARAMS[@]} -Slq | sort) <(printf "%s\n" "${packages[@]}" | sort)))
+    mapfile -t existing_packages < <(comm -12 <(pacman "${PACMAN_PARAMS[@]}" -Slq | sort) <(printf "%s\n" "${packages[@]}" | sort))
     if [[ ${#existing_packages[@]} -gt 0 ]]; then
         # Packages that are not yet installed
-        pending=($(comm -13 <(pacman ${PACMAN_PARAMS[@]} -Qq | sort) <(printf "%s\n" "${existing_packages[@]}" | sort)))
+        mapfile -t pending < <(comm -13 <(pacman "${PACMAN_PARAMS[@]}" -Qq | sort) <(printf "%s\n" "${existing_packages[@]}" | sort))
         if [[ ${#pending[@]} -gt 0 ]]; then
-            print_log "\033[1;34mInstalling packages: ${pending[*]}\033[0m"
+            print_log "${BLUE}Installing packages: ${pending[*]}${RESET}"
             if [[ -v CHECK_ONLY ]]; then
                 printf "%s\n" "${pending[@]}"
             else
-                pacman "${PACMAN_INSTALL_PARAMS[@]}" "${PACMAN_PARAMS[@]}" --needed -S "${pending[@]}"
+                pacman "${PACMAN_INSTALL_PARAMS[@]}" "${PACMAN_PARAMS[@]}" -S "${pending[@]}"
             fi
         else
-            print_error "\033[1;32mAll required packages are already installed: ${existing_packages[*]}\033[0m"
+            print_error "${GREEN}All required packages are already installed: ${existing_packages[*]}${RESET}"
         fi
     else
-        print_log "\033[1;31mNo valid packages found for installation.\033[0m"
+        print_log "${RED}No valid packages found for installation.${RESET}"
     fi
 else
-    print_error "\033[1;32mNo hardware profiles detected, nothing to install.\033[0m"
+    print_error "${GREEN}No hardware profiles detected, nothing to install.${RESET}"
 fi

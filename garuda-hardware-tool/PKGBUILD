@@ -1,18 +1,16 @@
 pkgname="garuda-hardware-tool"
-pkgver=1.2.1
+pkgver=1.2.2
 pkgrel=1
 pkgdesc="A tool to manage hardware drivers and configurations in Garuda Linux."
-arch=('x86_64')
+arch=('any')
 source=(garuda-hardware-tool)
-sha256sums=('a057125bb93d9a956c33864d59a04afd93ccfa5ca2c3f049ccede55f05aceb05')
+sha256sums=('7e1cb9f623f860df2d636be44576e4a743d8a277a0a93a0868cc5c9e35507285')
 license=('GPL-3.0-or-later')
-depends=('pciutils' 'coreutils' 'grep')
+depends=('bash' 'pciutils' 'coreutils' 'pacman' 'systemd' 'util-linux')
 # Replaces all of MHWD
 replaces=('mhwd-garuda' 'mhwd-garuda-git' 'mhwd-amdgpu' 'mhwd-ati' 'mhwd-nvidia' 'mhwd-nvidia-390xx' 'mhwd-nvidia-470xx' 'mhwd-db-garuda-git' 'mhwd-db-garuda')
 install=garuda-hardware-tool.install
 
 package() {
-  pkgdesc="A tool to manage hardware drivers and configurations in Garuda Linux."
-
   install -Dm755 "$srcdir/garuda-hardware-tool" "$pkgdir/usr/bin/garuda-hardware-tool"
 }
