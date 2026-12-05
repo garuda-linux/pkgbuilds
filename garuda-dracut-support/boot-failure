@@ -4,7 +4,7 @@
 
 failed=""
 while read -r unit _; do
-	failed="$failed $unit"
+  failed="$failed $unit"
 done <<UNITS
 $(systemctl list-units --failed --plain --no-legend --no-pager)
 UNITS
@@ -16,4 +16,4 @@ stage="system"
 [ -e /etc/initrd-release ] && stage="initrd"
 
 echo "Boot failed in the $stage. Failed units:$failed. The emergency shell shows the details with journalctl -xb." |
-	systemd-cat -t garuda-boot-failure -p emerg
+  systemd-cat -t garuda-boot-failure -p emerg
