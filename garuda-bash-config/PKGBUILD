@@ -2,7 +2,7 @@
 # Contributor: Librewish <librewish@gmail.com>
 
 pkgname=garuda-bash-config
-pkgver=2.0.0
+pkgver=2.1.0
 pkgrel=1
 pkgdesc="Bash configuration for Garuda Linux"
 arch=(any)
@@ -14,7 +14,7 @@ depends=('bash'
   'ugrep')
 makedepends=('git')
 source=('bashrc' 'bashrc-setup.desktop' 'stub')
-sha256sums=('0523954b293c137e0d60c9b32afd7f4981167538ccf7c39dc0d6654d1f482179'
+sha256sums=('c22fa1a0f372d9f5b7199a251d79e8707105dea1750b7514c96d24dc48e6ae5f'
   '8eed6302b7a8674b3a1784c599a7d7ae73e76ea8992ec324f62ec6b45f469cd5'
   '5c69f8a2f7be29be7605716a2d9f1121120dae0c157feb0874042e4f1e55fc0e')
 

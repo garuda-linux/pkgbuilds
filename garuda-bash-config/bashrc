@@ -38,7 +38,6 @@ fi
 [ ! -x /usr/bin/yay ] && [ -x /usr/bin/paru ] && alias yay='paru'
 
 # Common use
-alias grubup="sudo update-grub"
 alias fixpacman="sudo rm /var/lib/pacman/db.lck"
 alias tarnow='tar -acf '
 alias untar='tar -zxvf '
@@ -61,6 +60,16 @@ alias hw='hwinfo --short'                          # Hardware Info
 alias big="expac -H M '%m\t%n' | sort -h | nl"     # Sort installed packages according to size in MB (expac must be installed)
 alias gitpkg='pacman -Q | grep -i "\-git" | wc -l' # List amount of -git packages
 alias ip='ip -color'
+
+function grubup {
+  if [[ -f /boot/grub/grub.cfg ]]; then
+    sudo update-grub "$@"
+  elif [[ -x /usr/lib/garuda/kernel-install-uki ]] && sudo bootctl is-installed --graceful >/dev/null 2>&1; then
+    sudo /usr/lib/garuda/kernel-install-uki add
+  else
+    sudo update-grub "$@"
+  fi
+}
 
 # Get fastest mirrors
 alias mirror="sudo reflector -f 30 -l 30 --number 10 --verbose --save /etc/pacman.d/mirrorlist"
