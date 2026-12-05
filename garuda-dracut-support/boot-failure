@@ -1,0 +1,19 @@
+#!/bin/sh
+# systemd-bsod shows only messages with priority emerg. Failed units log
+# at err, so this repeats them at emerg when emergency.target is reached.
+
+failed=""
+while read -r unit _; do
+	failed="$failed $unit"
+done <<UNITS
+$(systemctl list-units --failed --plain --no-legend --no-pager)
+UNITS
+
+# Also started for systemd.unit=emergency.target, then nothing has failed
+[ -n "$failed" ] || exit 0
+
+stage="system"
+[ -e /etc/initrd-release ] && stage="initrd"
+
+echo "Boot failed in the $stage. Failed units:$failed. The emergency shell shows the details with journalctl -xb." |
+	systemd-cat -t garuda-boot-failure -p emerg

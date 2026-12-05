@@ -1,0 +1,9 @@
+[Unit]
+Description=Show a failed boot on the systemd-bsod screen
+DefaultDependencies=no
+Wants=systemd-bsod.service
+Before=systemd-bsod.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/garuda/boot-failure
