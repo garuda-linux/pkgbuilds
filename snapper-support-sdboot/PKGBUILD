@@ -1,13 +1,13 @@
 # Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
 
 pkgname=snapper-support-sdboot
-pkgver=0.0.4
+pkgver=0.0.5
 pkgrel=1
 pkgdesc='Support package for enabling Snapper with snap-pac and bootable snapshots in systemd-boot'
 arch=(any)
 url='https://gitlab.com/garuda-linux/tools/image-builder'
 license=(GPL3)
-depends=(snapper snap-pac garuda-systemd-boot util-linux)
+depends=(snapper snap-pac garuda-systemd-boot util-linux e2fsprogs)
 conflicts=(snapper-support timeshift-support timeshift timeshift-autosnap)
 backup=(etc/snapper-sdboot.conf)
 install=$pkgname.install
@@ -15,12 +15,14 @@ source=('snapper-template-garuda'
   'snapper-sdboot'
   '50-snapper-sdboot'
   'snapper-sdboot.service'
-  'snapper-sdboot.conf')
+  'snapper-sdboot.conf'
+  'snapper-sdboot-reset-saved.service')
 sha256sums=('36e573d6965ad3fe74e81507a962c31ed0b6414d4eec990025903ca897d8bee2'
-  '300e899c833e07bc1e9bf89649648b7a554c344fbbbdab198dc607c0a5e26b38'
+  '513071289a09809d3cbff4c6b463162474fe44ee42e19d5c69477bcab9280ffa'
   'e0717dab8cb5cb5d23e0c3570a12e95da8b89b325fe038be48280d1afe7caad3'
   'd5287c389ff06f2ad7f104a83313aaa7f1e74d2763f7d43ff6c5e0b2789c857e'
-  '5c0014f1dbbca9f545b47770bda05b6102ef234d66c8b49fdcb89ca36a5a36f5')
+  '5c0014f1dbbca9f545b47770bda05b6102ef234d66c8b49fdcb89ca36a5a36f5'
+  '90d45416181cb4566db324b9cea3284535051647d23e8b3272219aee49dc5024')
 
 package() {
   install -Dm644 snapper-template-garuda "$pkgdir/etc/snapper/config-templates/garuda"
@@ -28,4 +30,7 @@ package() {
   install -Dm755 50-snapper-sdboot "$pkgdir/usr/lib/snapper/plugins/50-snapper-sdboot"
   install -Dm644 snapper-sdboot.service "$pkgdir/usr/lib/systemd/system/snapper-sdboot.service"
   install -Dm644 snapper-sdboot.conf "$pkgdir/etc/snapper-sdboot.conf"
+  install -Dm644 snapper-sdboot-reset-saved.service "$pkgdir/usr/lib/systemd/system/snapper-sdboot-reset-saved.service"
+  install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../snapper-sdboot-reset-saved.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/snapper-sdboot-reset-saved.service"
 }

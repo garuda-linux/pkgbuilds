@@ -1,0 +1,8 @@
+[Unit]
+Description=Forget a snapshot as the saved systemd-boot entry
+Documentation=https://gitlab.com/garuda-linux/tools/image-builder/-/blob/main/docs/architecture.md
+ConditionPathExists=/sys/firmware/efi/efivars/LoaderEntryLastBooted-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/snapper-sdboot reset-saved

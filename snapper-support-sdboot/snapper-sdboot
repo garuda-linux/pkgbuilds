@@ -6,6 +6,8 @@
 #   snapper-sdboot pin <number>...    give the snapshots their entry first
 #   snapper-sdboot unpin <number>...  remove the pin
 #   snapper-sdboot pins   print the pinned snapshots
+#   snapper-sdboot boot-once <number> [--reboot]  start the snapshot on the next boot only
+#   snapper-sdboot reset-saved  forget a snapshot entry saved by systemd-boot (default @saved)
 #
 # Snapshots with the same kernel version and the same initramfs share one
 # multi-profile UKI, built from the kernel and initramfs in their /boot. Each
@@ -31,6 +33,7 @@ SKIP_TYPES="post"
 
 readonly SNAPSHOTS=/.snapshots
 readonly NAME=snapper-sdboot
+readonly LAST_BOOTED=/sys/firmware/efi/efivars/LoaderEntryLastBooted-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
 
 # The PE header of the systemd-stub UKI holds 60 joined profiles (systemd 262)
 readonly MAX_PER_KERNEL=60
@@ -444,8 +447,51 @@ cmd_clean() {
   rm -rf -- "${esp:?}/EFI/$NAME"
 }
 
+cmd_boot_once() {
+  local n="" reboot="" arg esp entry
+  for arg in "$@"; do
+    case "$arg" in
+    --reboot) reboot=y ;;
+    *) n="$arg" ;;
+    esac
+  done
+
+  if [[ ! "$n" =~ ^[0-9]+$ ]]; then
+    warn "no snapshot number given"
+    exit 2
+  fi
+
+  esp="$(bootctl --print-esp-path)"
+  entry="$NAME-$n.conf"
+  if [[ ! -f "$esp/loader/entries/$entry" ]]; then
+    warn "snapshot $n has no boot entry, see $NAME list"
+    exit 1
+  fi
+
+  if [[ -n "$reboot" ]]; then
+    systemctl reboot --boot-loader-entry="$entry"
+  else
+    bootctl set-oneshot "$entry"
+    log "the next boot starts snapshot $n"
+  fi
+}
+
+# With default @saved, systemd-boot starts the last booted entry again. After a
+# snapshot picked in the menu, that would be the snapshot on every boot.
+cmd_reset_saved() {
+  local entry
+  [[ -f "$LAST_BOOTED" ]] || return 0
+
+  entry="$(tail -c +5 "$LAST_BOOTED" | tr -d '\0')"
+  [[ "$entry" == "$NAME"-* ]] || return 0
+
+  chattr -i "$LAST_BOOTED"
+  rm -f "$LAST_BOOTED"
+  log "forgot the saved entry $entry, the next boot starts the default entry"
+}
+
 # The ESP is mounted for root only (umask=0077), so even list needs root
-if [[ "${1:-}" =~ ^(sync|list|clean|pin|unpin|pins)$ && $EUID -ne 0 ]]; then
+if [[ "${1:-}" =~ ^(sync|list|clean|pin|unpin|pins|boot-once|reset-saved)$ && $EUID -ne 0 ]]; then
   exec sudo "$0" "$@"
 fi
 
@@ -456,8 +502,10 @@ clean) cmd_clean ;;
 pin) set_pin pin "${@:2}" ;;
 unpin) set_pin "" "${@:2}" ;;
 pins) cmd_pins ;;
+boot-once) cmd_boot_once "${@:2}" ;;
+reset-saved) cmd_reset_saved ;;
 *)
-  echo "usage: $NAME sync|list|clean|pins|pin <number>...|unpin <number>..." >&2
+  echo "usage: $NAME sync|list|clean|pins|pin <number>...|unpin <number>...|boot-once <number> [--reboot]|reset-saved" >&2
   exit 2
   ;;
 esac
