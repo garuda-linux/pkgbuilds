@@ -34,7 +34,12 @@ makedepends=(
   cargo-nextest
   clang
   git
+  git-lfs
   pkgconf
+)
+checkdepends=(
+  ttf-dejavu
+  vulkan-swrast
 )
 optdepends=(
   'wayland: Wayland sessions'
@@ -84,6 +89,11 @@ pkgver() {
 
 prepare() {
   cd toolbox
+
+  # Snapshots and binary test fixtures are in Git LFS
+  git lfs install --local
+  git -c lfs.url="$url.git/info/lfs" lfs pull
+
   cargo fetch --locked
 }
 
