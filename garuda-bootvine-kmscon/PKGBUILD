@@ -1,0 +1,17 @@
+# Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
+
+pkgname=garuda-bootvine-kmscon
+pkgver=3.5.1
+pkgrel=1
+pkgdesc="JetBrainsMono Nerd Font Mono for bootvine in kmscon, regular and bold only"
+arch=('any')
+url="https://github.com/ryanoasis/nerd-fonts"
+license=('OFL-1.1-no-RFN')
+source=("jetbrainsmono-$pkgver.tar.xz::$url/releases/download/v$pkgver/JetBrainsMono.tar.xz")
+sha256sums=('04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf')
+
+package() {
+  # Own directory, ttf-jetbrains-mono-nerd ships the same file names in /usr/share/fonts/TTF
+  install -Dm644 JetBrainsMonoNerdFontMono-{Regular,Bold}.ttf -t "$pkgdir/usr/share/fonts/$pkgname"
+  install -Dm644 OFL.txt -t "$pkgdir/usr/share/licenses/$pkgname"
+}
