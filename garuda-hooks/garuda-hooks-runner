@@ -140,6 +140,11 @@ Grub-update() {
 	fi
 }
 
+Update-grub() {
+	[ -x /usr/bin/update-grub ] && [ -f /boot/grub/grub.cfg ] || return 0
+	/usr/bin/update-grub
+}
+
 Grub-btrfs-config() {
 	local filename="/etc/default/grub-btrfs/config"
 	if [ -f "${filename}" ]; then
@@ -184,6 +189,7 @@ Main() {
 	post) Post ;;
 	post_back) Post_background ;;
 	grub-update) Grub-update ;;
+	update-grub) Update-grub ;;
 	kernel) Mkinitcpio-Install ;;
 	"")
 		Filesystem

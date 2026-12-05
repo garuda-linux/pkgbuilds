@@ -13,5 +13,4 @@ Target = grub
 [Action]
 Description = GRUB update after transactions...
 When = PostTransaction
-Depends = grub
-Exec = /bin/sh -c "[ ! -f /boot/grub/grub.cfg ] || /usr/bin/update-grub"
+Exec = /usr/share/libalpm/scripts/garuda-hooks-runner update-grub
