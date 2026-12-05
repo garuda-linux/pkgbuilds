@@ -2,12 +2,12 @@
 
 pkgname=garuda-health
 pkgdesc="The Garuda Linux health checker command"
-pkgver=1.11.1
+pkgver=1.12.0
 pkgrel=1
 arch=('any')
 license=('GPL-3.0-or-later')
 source=("garuda-health")
-sha512sums=('95b3e0f46eea0cd4c23b24a8201dd380fae87722af79031810fd130a8cfeebe973f558fbdc644434296b7433781ab8a049c25c80da489e56234b6c33e665672c')
+sha512sums=('aaf8ba48988f425c2109479b00edc6f0bc83792e61328c410f37550412229c757bc47db18909f1796469c2e3d4e8c0ee3f4841dadb6da4e20d648eaeac4ffb09')
 
 package() {
   depends=('garuda-update' 'pacman' 'python')

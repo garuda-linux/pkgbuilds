@@ -225,7 +225,7 @@ def get_systemd_service_status(service_name: str) -> Optional[SystemdStatus]:
     active_result = run_shell_command(f"systemctl is-active {service_name}")
     enabled_result = run_shell_command(f"systemctl is-enabled {service_name}")
     return SystemdStatus(active_result.stdout, enabled_result.exit_code == 0)
-      
+
 def run_interactive_command(command: str, require_consent: bool = False) -> int:
     """
     Runs a command in a bash shell inside a pseudo-terminal (pty).
@@ -244,7 +244,7 @@ def run_interactive_command(command: str, require_consent: bool = False) -> int:
     if require_consent:
         print(f"{COLORS['LOW']}The following command will be executed:{COLORS['RESET']}")
         print(f"  {command}")
-        
+
         try:
             user_input = input("Continue? [y/N]: ")
         except (KeyboardInterrupt, EOFError):
@@ -255,7 +255,7 @@ def run_interactive_command(command: str, require_consent: bool = False) -> int:
             return 130
 
     argv = ['/bin/bash', '-c', command]
-    
+
     try:
         wait_status = pty.spawn(argv)
     except FileNotFoundError:
@@ -263,7 +263,7 @@ def run_interactive_command(command: str, require_consent: bool = False) -> int:
     except Exception as e:
         print(f"{COLORS['CRITICAL']}--- An error occurred: {e} ---{COLORS['RESET']}", file=sys.stderr)
         return 1
-    
+
     if os.WIFEXITED(wait_status):
         exit_code = os.WEXITSTATUS(wait_status)
         return exit_code
@@ -409,6 +409,8 @@ def _fix_dracut_rebuild(issue: Issue) -> Tuple[bool, str]:
     """
     if os.path.exists("/usr/bin/update-grub") and os.path.exists("/boot/grub/grub.cfg"):
         result = run_interactive_command("sudo dracut-rebuild && sudo update-grub", require_consent=True)
+    elif os.path.exists("/usr/lib/garuda/kernel-install-uki"):
+        result = run_interactive_command("sudo dracut-rebuild && if sudo bootctl is-installed --graceful >/dev/null 2>&1; then sudo /usr/lib/garuda/kernel-install-uki add && sudo bootctl update --graceful; fi", require_consent=True)
     else:
         result = run_interactive_command("sudo dracut-rebuild", require_consent=True)
         print(f"{COLORS['INFO']}Note: It may be necessary to manually update the system's bootloader configuration to prevent boot issues.{COLORS['RESET']}")
@@ -499,7 +501,7 @@ def check_for_packages(severity: Severity, package_names: list[str], package_nam
     """
     missing_packages = [pkg for pkg in package_names if not ((pkg_info := cache.get(pkg)).installed and not pkg_info.provided)]
     missing_packages += [pkg for pkg in package_names_providable if not ((pkg_info := cache.get(pkg)).installed)]
-    
+
     if missing_packages:
         return HealthCheckResult(
             severity,
@@ -1538,19 +1540,19 @@ def main():
         sys.exit(1 if error_level_issues > 0 else 0)
 
     print_text_report(printable_issues, error_level_issues, run_checks, initial_results, initial_time)
-    
+
     final_exit_code = 1 if error_level_issues > 0 else 0
 
     if args.fix and printable_issues > 0:
         fixes_ran_cleanly = apply_fixes(initial_results)
-        
+
         if fixes_ran_cleanly:
             print("\n--- Re-running checks after applying fixes ---")
             final_results, final_time = perform_check_run(args.debug)
             printable_issues, run_checks, error_level_issues = parse_results(initial_results)
-            
+
             print_text_report(printable_issues, error_level_issues, run_checks, final_results, final_time)
-            
+
             final_exit_code = 1 if error_level_issues > 0 else 0
 
     sys.exit(final_exit_code)
