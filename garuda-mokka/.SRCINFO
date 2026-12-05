@@ -1,7 +1,7 @@
 pkgbase = garuda-mokka
 	pkgdesc = Garuda Mokka desktop settings and presets
 	pkgver = 2.0.9
-	pkgrel = 1
+	pkgrel = 2
 	url = https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-mokka
 	install = garuda-mokka.install
 	arch = any
@@ -35,6 +35,7 @@ pkgbase = garuda-mokka
 	sha256sums = a6931fd907955997f80a56ea436b83a81d7da1839840f96bce90f849ddc976af
 
 pkgname = garuda-mokka
+	depends = catppuccin-cursors-mocha
 	depends = garuda-common-settings
 	depends = garuda-fish-config
 	depends = garuda-icons
