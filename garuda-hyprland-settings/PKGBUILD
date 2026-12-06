@@ -3,15 +3,15 @@
 # Co-Maintainer: Ankur <forum dot garudalinux dot org slash u slash ankur slash summary>
 
 pkgname=garuda-hyprland-settings
-pkgver=0.5.116
+pkgver=0.5.117
 pkgrel=1
-_commit='d65cb76ca1970b28959c6051e4c773a5f43e390d'
+_commit='07a638644b2f1b100bc7f4a69167ae42b6e10f66'
 arch=('any')
 url="https://gitlab.com/garuda-linux/themes-and-settings/settings/$pkgname"
 license=('GPL')
 makedepends=('coreutils')
 source=("https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-hyprland-settings/-/archive/${_commit}/garuda-hyprland-settings-${_commit}.tar.gz")
-sha256sums=('26e6122ae92b02fe23696df53f5fc7477f75d96b5761aea42b41328aa2eccced')
+sha256sums=('9c1497c830b2d21ac8482d6eebdd18dd9838a5a7769ea6335f42dbacdcc50737')
 pkgdesc='Garuda Linux Hyprland settings'
 conflicts=(garuda-desktop-settings)
 provides=(garuda-desktop-settings)
