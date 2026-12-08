@@ -16,6 +16,11 @@ case "${1:-}" in
 
       dir="${pkgbase%/pkgbase}"
       kver="${dir##*/}"
+
+      # kernel-modules-hook restores the modules of the running kernel after an upgrade. No package owns
+      # that vmlinuz, and the initrd of its pkgbase is already the new one, so the UKI could not boot
+      pacman -Qqo "$dir/vmlinuz" >/dev/null 2>&1 || continue
+
       initrd="/boot/initramfs-$(<"$pkgbase").img"
       if [[ ! -f "$initrd" ]]; then
         echo "kernel-install-uki: $initrd missing, no UKI for $kver" >&2
