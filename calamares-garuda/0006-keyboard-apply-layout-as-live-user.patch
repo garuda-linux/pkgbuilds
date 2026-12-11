@@ -1,0 +1,309 @@
+Subject: [PATCH] keyboard: apply the layout in the live session as the live user
+
+- KWin: kwriteconfig6 --notify writes kxkbrc of the live user. KWin
+  reloads the layout on the KConfig change notification and no longer
+  listens to the reloadConfig signal. Calamares runs as root and has no
+  connection to the session bus of the live user.
+- configure.hyprland, configure.sway and configure.cosmic set the layout of
+  a running Hyprland, Sway or COSMIC session.
+---
+--- a/src/modules/keyboard/Config.cpp
++++ b/src/modules/keyboard/Config.cpp
+@@ -315,127 +315,127 @@
+     return true;
+ }
+ 
+-// In kxkbrc content, set a key inside the [Layout] group and create the group if needed.
++// Calamares runs as root, which can reach neither the session bus nor the compositor of the live user
+ static void
+-setLayoutKey( QStringList& content, const QString& key, const QString& value )
++runAsLiveUser( const QStringList& environment, const QStringList& command )
+ {
+-    int groupStart = -1;
+-    int groupEnd = content.length();
+-    for ( int i = 0; i < content.length(); ++i )
+-    {
+-        const QString line = content.at( i ).trimmed();
+-        if ( line == QStringLiteral( "[Layout]" ) )
+-        {
+-            groupStart = i;
+-            continue;
+-        }
+-        if ( groupStart >= 0 && i > groupStart && line.startsWith( '[' ) )
+-        {
+-            groupEnd = i;
+-            break;
+-        }
+-    }
+-
+-    if ( groupStart < 0 )
+-    {
+-        if ( !content.isEmpty() && !content.constLast().isEmpty() )
+-        {
+-            content.append( QString() );
+-        }
+-        content.append( QStringLiteral( "[Layout]" ) );
+-        groupStart = content.length() - 1;
+-        groupEnd = content.length();
+-    }
+-
+-    for ( int i = groupStart + 1; i < groupEnd; ++i )
+-    {
+-        if ( content.at( i ).startsWith( key ) )
+-        {
+-            content[ i ] = key + value;
+-            return;
+-        }
+-    }
++    static constexpr int liveUID = 1000;
++    const QStringList arguments = QStringList { QStringLiteral( "-H" ),
++                                                QStringLiteral( "-u" ),
++                                                QStringLiteral( "#%1" ).arg( liveUID ),
++                                                QStringLiteral( "XDG_RUNTIME_DIR=/run/user/%1" ).arg( liveUID ),
++                                                QStringLiteral( "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%1/bus" )
++                                                    .arg( liveUID ) }
++        + environment + command;
++    QProcess::execute( QStringLiteral( "sudo" ), arguments );
++    cDebug() << "Executed: sudo" << arguments;
++}
+ 
+-    content.insert( groupEnd, key + value );
++static QString
++joinLayoutValue( const AdditionalLayoutInfo& extra, const QString& additionalValue, const QString& selectedValue )
++{
++    return extra.additionalLayout.isEmpty() ? selectedValue
++                                            : QStringLiteral( "%1,%2" ).arg( additionalValue, selectedValue );
+ }
+ 
+-static bool
+-rewriteKWin( const QString& path,
+-             const QString& model,
+-             const QString& layouts,
+-             const QString& variants,
+-             const QString& options )
++void
++applyKWin( const BasicLayoutInfo& settings, AdditionalLayoutInfo& extra )
+ {
+-    QFile config( path );
+-    QStringList content;
+-    if ( config.exists() )
+-    {
+-        if ( !config.open( QIODevice::ReadOnly ) )
+-        {
+-            return false;
+-        }
+-        content = []( QFile& f )
+-        {
+-            QTextStream s( &f );
+-            return s.readAll().split( '\n' );
+-        }( config );
+-        config.close();
+-    }
+-    else
++    prepareGroupSwitcher( settings, extra );
++
++    QList< QPair< QString, QString > > entries {
++        { QStringLiteral( "Use" ), QStringLiteral( "true" ) },
++        { QStringLiteral( "Model" ), settings.selectedModel },
++        { QStringLiteral( "VariantList" ),
++          joinLayoutValue( extra, extra.additionalVariant, settings.selectedVariant ) },
++    };
++    if ( !extra.groupSwitcher.isEmpty() )
+     {
+-        QDir().mkpath( QFileInfo( path ).path() );
++        entries.append( { QStringLiteral( "Options" ), extra.groupSwitcher } );
+     }
++    entries.append(
++        { QStringLiteral( "LayoutList" ), joinLayoutValue( extra, extra.additionalLayout, settings.selectedLayout ) } );
+ 
+-    if ( !config.open( QIODevice::WriteOnly ) )
++    // KWin reloads the layout on the change notification of KConfig and no longer listens to reloadConfig
++    for ( const auto& [ key, value ] : entries )
+     {
+-        return false;
++        runAsLiveUser( {},
++                       { QStringLiteral( "kwriteconfig6" ),
++                         QStringLiteral( "--file" ),
++                         QStringLiteral( "kxkbrc" ),
++                         QStringLiteral( "--group" ),
++                         QStringLiteral( "Layout" ),
++                         QStringLiteral( "--key" ),
++                         key,
++                         QStringLiteral( "--notify" ),
++                         value } );
+     }
++}
+ 
+-    setLayoutKey( content, QStringLiteral( "Model=" ), model );
+-    setLayoutKey( content, QStringLiteral( "LayoutList=" ), layouts );
+-    setLayoutKey( content, QStringLiteral( "VariantList=" ), variants );
+-    if ( !options.isEmpty() )
++void
++applyHyprland( const BasicLayoutInfo& settings, AdditionalLayoutInfo& extra )
++{
++    const QString signature = qEnvironmentVariable( "HYPRLAND_INSTANCE_SIGNATURE" );
++    if ( signature.isEmpty() )
+     {
+-        setLayoutKey( content, QStringLiteral( "Options=" ), options );
++        return;
+     }
+-    setLayoutKey( content, QStringLiteral( "Use=" ), QStringLiteral( "true" ) );
+-
+-    config.write( content.join( '\n' ).toUtf8() );
+-    config.close();
++    prepareGroupSwitcher( settings, extra );
+ 
+-    return true;
++    const QString config
++        = QStringLiteral( "hl.config({ input = { kb_layout = \"%1\", kb_variant = \"%2\", kb_options = \"%3\" } })" )
++              .arg( joinLayoutValue( extra, extra.additionalLayout, settings.selectedLayout ),
++                    joinLayoutValue( extra, extra.additionalVariant, settings.selectedVariant ),
++                    extra.groupSwitcher );
++    runAsLiveUser( { QStringLiteral( "HYPRLAND_INSTANCE_SIGNATURE=" ) + signature },
++                   { QStringLiteral( "hyprctl" ), QStringLiteral( "eval" ), config } );
+ }
+ 
+ void
+-applyKWin( const BasicLayoutInfo& settings, AdditionalLayoutInfo& extra )
++applySway( const BasicLayoutInfo& settings, AdditionalLayoutInfo& extra )
+ {
+-    const auto paths = QStandardPaths::standardLocations( QStandardPaths::ConfigLocation );
++    const QString socket = qEnvironmentVariable( "SWAYSOCK" );
++    if ( socket.isEmpty() )
++    {
++        return;
++    }
+     prepareGroupSwitcher( settings, extra );
+ 
+-    auto join = [ &additional = extra.additionalLayout ]( const QString& additionalValue, const QString& selectedValue )
+-    { return additional.isEmpty() ? selectedValue : QStringLiteral( "%1,%2" ).arg( additionalValue, selectedValue ); };
+-
+-    const QString layouts = join( extra.additionalLayout, settings.selectedLayout );
+-    const QString variants = join( extra.additionalVariant, settings.selectedVariant );
+-    const QString options = extra.groupSwitcher;
++    const QString command
++        = QStringLiteral( "input type:keyboard xkb_layout \"%1\"; input type:keyboard xkb_variant \"%2\"; "
++                          "input type:keyboard xkb_options \"%3\"" )
++              .arg( joinLayoutValue( extra, extra.additionalLayout, settings.selectedLayout ),
++                    joinLayoutValue( extra, extra.additionalVariant, settings.selectedVariant ),
++                    extra.groupSwitcher );
++    runAsLiveUser( {}, { QStringLiteral( "swaymsg" ), QStringLiteral( "-s" ), socket, command } );
++}
+ 
+-    bool updated = false;
+-    for ( const auto& path : paths )
++// cosmic-comp watches its config and applies a changed xkb_config at once
++void
++applyCosmic( const BasicLayoutInfo& settings, AdditionalLayoutInfo& extra )
++{
++    if ( !qEnvironmentVariable( "XDG_CURRENT_DESKTOP" ).contains( QStringLiteral( "COSMIC" ) ) )
+     {
+-        const QString candidate = path + QStringLiteral( "/kxkbrc" );
+-        if ( rewriteKWin( candidate, settings.selectedModel, layouts, variants, options ) )
+-        {
+-            updated = true;
+-            break;
+-        }
++        return;
+     }
++    prepareGroupSwitcher( settings, extra );
+ 
+-    if ( updated )
+-    {
+-        auto kwin = QDBusMessage::createSignal(
+-            QStringLiteral( "/Layouts" ), QStringLiteral( "org.kde.keyboard" ), QStringLiteral( "reloadConfig" ) );
+-        QDBusConnection::sessionBus().send( kwin );
+-    }
++    const QString options = extra.groupSwitcher.isEmpty() ? QStringLiteral( "None" )
++                                                          : QStringLiteral( "Some(\"%1\")" ).arg( extra.groupSwitcher );
++    const QString config = QStringLiteral( "(\n    rules: \"\",\n    model: \"%1\",\n    layout: \"%2\",\n"
++                                           "    variant: \"%3\",\n    options: %4,\n    repeat_delay: 600,\n"
++                                           "    repeat_rate: 25,\n)" )
++                               .arg( settings.selectedModel,
++                                     joinLayoutValue( extra, extra.additionalLayout, settings.selectedLayout ),
++                                     joinLayoutValue( extra, extra.additionalVariant, settings.selectedVariant ),
++                                     options );
++    runAsLiveUser( {},
++                   { QStringLiteral( "sh" ),
++                     QStringLiteral( "-c" ),
++                     QStringLiteral( "d=\"$HOME/.config/cosmic/com.system76.CosmicComp/v1\" && mkdir -p \"$d\" && "
++                                     "printf '%s' \"$1\" >\"$d/xkb_config\"" ),
++                     QStringLiteral( "sh" ),
++                     config } );
+ }
+ 
+ QString
+@@ -516,6 +516,18 @@
+     {
+         applyGnome( m_current, m_additionalLayoutInfo );
+     }
++    if ( m_configureHyprland )
++    {
++        applyHyprland( m_current, m_additionalLayoutInfo );
++    }
++    if ( m_configureSway )
++    {
++        applySway( m_current, m_additionalLayoutInfo );
++    }
++    if ( m_configureCosmic )
++    {
++        applyCosmic( m_current, m_additionalLayoutInfo );
++    }
+     m_applyTimer.stop();
+     // Writing /etc/ files is not needed "live"
+ }
+@@ -721,6 +733,18 @@
+     {
+         applyGnome( m_original, extra );
+     }
++    if ( m_configureHyprland )
++    {
++        applyHyprland( m_original, extra );
++    }
++    if ( m_configureSway )
++    {
++        applySway( m_original, extra );
++    }
++    if ( m_configureCosmic )
++    {
++        applyCosmic( m_original, extra );
++    }
+ }
+ 
+ QString
+@@ -951,6 +975,9 @@
+     const auto configureItems = getSubMap( configurationMap, "configure", bogus );
+     m_configureKWin = getBool( configureItems, "kwin", false );
+     m_configureGnome = getBool( configureItems, "gnome", false );
++    m_configureHyprland = getBool( configureItems, "hyprland", false );
++    m_configureSway = getBool( configureItems, "sway", false );
++    m_configureCosmic = getBool( configureItems, "cosmic", false );
+ 
+     m_guessLayout = getBool( configurationMap, "guessLayout", true );
+ }
+--- a/src/modules/keyboard/Config.h
++++ b/src/modules/keyboard/Config.h
+@@ -122,6 +122,9 @@
+     bool m_configureLocale1 = false;
+     bool m_configureKWin = false;
+     bool m_configureGnome = false;
++    bool m_configureHyprland = false;
++    bool m_configureSway = false;
++    bool m_configureCosmic = false;
+     bool m_guessLayout = false;
+ 
+     // The state determines whether we guess settings or preserve them:
+--- a/src/modules/keyboard/keyboard.conf
++++ b/src/modules/keyboard/keyboard.conf
+@@ -45,3 +45,11 @@
+     kwin: false
+     # Configure keyboard when using Wayland with Gnome on Ubuntu 24.10+
+     gnome: false
++    # Configure Hyprland through `hyprctl eval` (Lua configuration),
++    # when HYPRLAND_INSTANCE_SIGNATURE is set.
++    hyprland: false
++    # Configure Sway through `swaymsg`, when SWAYSOCK is set.
++    sway: false
++    # Configure COSMIC by writing the xkb_config of cosmic-comp,
++    # when XDG_CURRENT_DESKTOP names COSMIC.
++    cosmic: false
