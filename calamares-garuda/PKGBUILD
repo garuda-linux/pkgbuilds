@@ -6,7 +6,7 @@
 pkgname=calamares-garuda
 pkgver=3.4.3.r27.g4d40f44dc
 _commit=4d40f44dc8eaf5cf3dc19fba49be8444ff861392
-pkgrel=3
+pkgrel=4
 pkgdesc='Distribution-independent installer framework'
 arch=('i686' 'x86_64')
 url="https://calamares.codeberg.page"
@@ -33,7 +33,9 @@ source+=(git+https://codeberg.org/Calamares/calamares.git#commit="${_commit}"
   https://github.com/CachyOS/cachyos-calamares/compare/f6b250ddbbc250c87319809ce7383c062ae13b11%5E..94fcc8b989295f5b626656ebab46e153185f3cf6.patch
   # CachyOS keyboard patch
   https://github.com/CachyOS/cachyos-calamares/commit/5afd22bd00176b00ff6d4a4a08855f1cabf6c820.patch
-  0006-keyboard-apply-layout-as-live-user.patch)
+  0006-keyboard-apply-layout-as-live-user.patch
+  0007-bootloader-root-uuid-for-encrypted-root.patch
+  0008-partition-untranslated-fs-names-kpmcore-26.12.patch)
 sha256sums=('98924c2c8820163f910e2808afee30f3ecf646278f453952b139bc5b943c59de'
   'f0d818c865bccd7af4b3ffa9451f84c7d95afb27e3f58d478941990cbf7daa1a'
   '517aa76e7cc6e220f14a8be6316c706e842ad10d101c410fdd62b49dd2d54d03'
@@ -45,7 +47,9 @@ sha256sums=('98924c2c8820163f910e2808afee30f3ecf646278f453952b139bc5b943c59de'
   '6eee897e6f2c4a55daaaa02db1e939b4c48adb95405ffe9c113142fecc73c5b8'
   '83634ef721534e3091f6cf89262e1e07861978fdd4dc28ab44df26d1f11aefa3'
   '5eb259b63fc964910b7575464b4f5e8deaafb67d0501c2f93e47777edc0984a0'
-  '1073c351feae7acabe91c3aa9972e8de9c399c12d3746ea1ece88b4963db5c7c')
+  '1073c351feae7acabe91c3aa9972e8de9c399c12d3746ea1ece88b4963db5c7c'
+  '4722a601f79759d257d7c3ab6dbc3e619fe140c0ab701dcf4b54db8bd697427b'
+  'da7be20ffb3bc8e8146c85d7b6039d41616b6d2b97747cc9c99eb6f4c5acc127')
 
 pkgver() {
   cd "$srcdir/calamares" || exit

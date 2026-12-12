@@ -1,0 +1,24 @@
+Subject: [PATCH] bootloader: root=UUID= of the filesystem for an encrypted root
+
+snapper-tools only recognises a snapshot boot when the kernel command line
+has root=UUID=. With root=/dev/mapper/luks-* it never offered to restore
+the booted snapshot. The initrd resolves the UUID once the LUKS container
+is open. ZFS keeps the mapper path, root=ZFS= names its dataset.
+
+--- a/src/modules/bootloader/main.py
++++ b/src/modules/bootloader/main.py
+@@ -167,7 +167,13 @@
+                 cryptdevice_params = [f"rd.luks.uuid={partition['luksUuid']}"]
+             else:
+                 cryptdevice_params = [f"cryptdevice=UUID={partition['luksUuid']}:{partition['luksMapperName']}"]
+-            cryptdevice_params.append(f"root=/dev/mapper/{partition['luksMapperName']}")
++            mapper = f"/dev/mapper/{partition['luksMapperName']}"
++            if is_zfs_root(partition):
++                cryptdevice_params.append(f"root={mapper}")
++            else:
++                # snapper-tools recognises a snapshot boot only by root=UUID=
++                fs_uuid = subprocess.check_output(["blkid", "-s", "UUID", "-o", "value", mapper], text=True).strip()
++                cryptdevice_params.append(f"root=UUID={fs_uuid}")
+ 
+     # btrfs and zfs handling
+     for partition in partitions:

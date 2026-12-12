@@ -1,0 +1,41 @@
+Subject: [PATCH] partition: untranslated file system names with KPMcore 26.12
+
+KPMcore 26.12 ignores the language list of nameForType() and returns the
+display name, "Btrfs" and "LUKS 2" instead of "btrfs" and "luks2". The
+fs key of the partitions in global storage then no longer matched in the
+Python modules: bootloader dropped rootflags=subvol=, and the installed
+system did not boot. untranslatedNameForType() returns the old names.
+
+--- a/src/libcalamares/partition/FileSystem.cpp
++++ b/src/libcalamares/partition/FileSystem.cpp
+@@ -78,7 +78,12 @@
+     case FileSystem::Type::ReiserFS:
+         return QStringLiteral( "reiserfs" );
+     default:
++#if WITH_KPMcore > 0x261100
++        // KPMcore 26.12 ignores the language list and returns the display name ("Btrfs")
++        return FileSystem::untranslatedNameForType( t );
++#else
+         return FileSystem::nameForType( t, { QStringLiteral( "C" ) } );
++#endif
+     }
+     QT_WARNING_POP
+ }
+--- a/src/modules/partition/core/PartUtils.cpp
++++ b/src/modules/partition/core/PartUtils.cpp
+@@ -602,9 +602,13 @@
+     const auto fstypes = FileSystem::types();
+     for ( FileSystem::Type t : fstypes )
+     {
+-        if ( 0 == QString::compare( fsName, FileSystem::nameForType( t, fsLanguage ), Qt::CaseInsensitive ) )
++#if WITH_KPMcore > 0x261100
++        const QString fsRealName = FileSystem::untranslatedNameForType( t );
++#else
++        const QString fsRealName = FileSystem::nameForType( t, fsLanguage );
++#endif
++        if ( 0 == QString::compare( fsName, fsRealName, Qt::CaseInsensitive ) )
+         {
+-            QString fsRealName = FileSystem::nameForType( t, fsLanguage );
+             if ( fsType )
+             {
+                 *fsType = t;
