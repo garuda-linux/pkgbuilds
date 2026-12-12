@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+COLORS = {
+    "CRITICAL": "\033[91m",
+    "HIGH": "\033[31m",
+    "INFO": "\033[34m",
+    "RESET": "\033[0m",
+    "GREEN": "\033[32m",
+}
+
+SBCTL_KEYS = Path("/var/lib/sbctl/keys")
+DB_KEY = SBCTL_KEYS / "db" / "db.key"
+DB_CERT = SBCTL_KEYS / "db" / "db.pem"
+CUSTOM_DB = SBCTL_KEYS / "custom" / "db"
+PK_VARIABLE = Path("/sys/firmware/efi/efivars/PK-8be4df61-93ca-11d2-aa0d-00e098032b8c")
+
+# Only signed image-builder builds ship it, see lib/secureboot.sh there
+GARUDA_CA = Path("/usr/share/garuda/secureboot/garuda-secureboot.crt")
+GARUDA_CA_DER = CUSTOM_DB / "garuda-secureboot.der"
+
+UKI_CONF = Path("/etc/kernel/uki.conf")
+UKI_CONF_BEGIN = "# BEGIN garuda-secureboot-sdboot"
+UKI_CONF_END = "# END garuda-secureboot-sdboot"
+
+UKI_CONF_BLOCK = f"""{UKI_CONF_BEGIN}
+[UKI]
+# sbctl 0.18 rejects signatures of systemd-sbsign, so its kernel-install plugin fails on them
+SecureBootSigningTool=sbsign
+SecureBootPrivateKey={DB_KEY}
+SecureBootCertificate={DB_CERT}
+# The signature of the UKI covers the kernel in it
+SignKernel=no
+{UKI_CONF_END}
+"""
+
+# bootctl install and systemd-boot-update.service prefer the .signed file next to it
+SYSTEMD_BOOT = Path("/usr/lib/systemd/boot/efi/systemd-bootx64.efi")
+SYSTEMD_BOOT_SIGNED = SYSTEMD_BOOT.with_name(SYSTEMD_BOOT.name + ".signed")
+
+KERNEL_INSTALL_UKI = Path("/usr/lib/garuda/kernel-install-uki")
+SNAPPER_SDBOOT = Path("/usr/bin/snapper-sdboot")
+
+# Rebuilt signed by ukify, and renamed or removed on every kernel update and
+# snapshot, so they stay out of the sbctl file database
+UKI_DIRS = ("EFI/Linux/", "EFI/snapper-sdboot/")
+
+
+def color(level: str, text: str) -> str:
+    return f"{COLORS[level]}{text}{COLORS['RESET']}"
+
+
+def die(text: str) -> None:
+    print(color("CRITICAL", text))
+    sys.exit(1)
+
+
+def run(cmd: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+
+def run_visible(cmd: list[str], failure: str) -> None:
+    if subprocess.run(cmd, check=False).returncode != 0:
+        die(failure)
+
+
+def print_paths(level: str, heading: str, paths: list) -> None:
+    print(color(level, heading))
+    for path in paths:
+        print(f"  {path}")
+
+
+def ask_consent(prompt: str) -> bool:
+    try:
+        return input(f"{prompt} [y/N]: ").strip().lower() in ("y", "yes")
+    except (KeyboardInterrupt, EOFError):
+        print()
+        return False
+
+
+def sbctl_status() -> dict:
+    result = run(["sbctl", "status", "--json"])
+    if result.returncode != 0:
+        die(f"sbctl status failed: {result.stderr.strip()}")
+    return json.loads(result.stdout)
+
+
+def esp_path() -> Path:
+    result = run(["bootctl", "--print-esp-path"])
+    if result.returncode != 0:
+        die(f"Could not find the ESP: {result.stderr.strip()}")
+    return Path(result.stdout.strip())
+
+
+def uki_conf_signing() -> bool:
+    return UKI_CONF.exists() and UKI_CONF_BEGIN in UKI_CONF.read_text()
+
+
+def write_uki_conf() -> None:
+    remove_uki_conf()
+    text = UKI_CONF.read_text() if UKI_CONF.exists() else ""
+    if text and not text.endswith("\n"):
+        text += "\n"
+    UKI_CONF.write_text(text + UKI_CONF_BLOCK)
+
+
+def remove_uki_conf() -> None:
+    if not uki_conf_signing():
+        return
+    kept, inside = [], False
+    for line in UKI_CONF.read_text().splitlines(keepends=True):
+        if line.strip() == UKI_CONF_BEGIN:
+            inside = True
+        elif line.strip() == UKI_CONF_END:
+            inside = False
+        elif not inside:
+            kept.append(line)
+    UKI_CONF.write_text("".join(kept))
+
+
+def signed_by_garuda(path: str) -> bool:
+    return (
+        GARUDA_CA.exists()
+        and run(["sbverify", "--cert", str(GARUDA_CA), path]).returncode == 0
+    )
+
+
+def unsigned_esp_files(esp: Path) -> list[str]:
+    result = run(["sbctl", "verify", "--json"])
+    if result.returncode != 0:
+        die(f"sbctl verify failed: {result.stderr.strip()}")
+
+    unsigned = []
+    for entry in json.loads(result.stdout or "[]"):
+        path = entry["file_name"]
+        if entry["is_signed"] != 0:
+            continue
+        # Covered by the Microsoft keys enrolled next to ours
+        relative = os.path.relpath(path, esp)
+        if relative.startswith(("EFI/Microsoft/", "EFI/Windows/")) or path.endswith(
+            (".mui", ".dll")
+        ):
+            continue
+        if signed_by_garuda(path):
+            continue
+        unsigned.append(path)
+    return unsigned
+
+
+def rebuild_ukis() -> None:
+    print(color("INFO", ":: Rebuilding the UKIs, signed..."))
+    run_visible([str(KERNEL_INSTALL_UKI), "add"], "Rebuilding the UKIs failed.")
+    if SNAPPER_SDBOOT.exists():
+        print(color("INFO", ":: Rebuilding the snapshot entries, signed..."))
+        run_visible(
+            [str(SNAPPER_SDBOOT), "clean"], "Removing the snapshot entries failed."
+        )
+        run_visible(
+            [str(SNAPPER_SDBOOT), "sync"], "Rebuilding the snapshot entries failed."
+        )
+
+
+def sign_systemd_boot() -> None:
+    print(color("INFO", ":: Signing systemd-boot..."))
+    run_visible(
+        [
+            "sbctl",
+            "sign",
+            "--save",
+            "--output",
+            str(SYSTEMD_BOOT_SIGNED),
+            str(SYSTEMD_BOOT),
+        ],
+        f"Signing {SYSTEMD_BOOT} failed.",
+    )
+    # Copies the signed build from the package over the ESP copies, instead of
+    # signing whatever is on the ESP
+    run_visible(
+        ["bootctl", "install", "--no-variables", "--graceful"],
+        "Installing the signed systemd-boot failed.",
+    )
+
+
+def sign_other_files(esp: Path) -> None:
+    others = [
+        path
+        for path in unsigned_esp_files(esp)
+        if not os.path.relpath(path, esp).startswith(UKI_DIRS)
+    ]
+    if not others:
+        return
+    print_paths(
+        "HIGH",
+        "These EFI binaries on the ESP are not from Garuda Linux, Microsoft or systemd-boot:",
+        others,
+    )
+    print(
+        "With Secure Boot on they only start when signed. Sign them only if you know where they come from."
+    )
+    if not ask_consent("Sign them?"):
+        return
+    for path in others:
+        run_visible(["sbctl", "sign", "--save", path], f"Signing {path} failed.")
+
+
+def has_cmdline_section(path: Path) -> bool:
+    with path.open("rb") as pe:
+        pe.seek(0x3C)
+        header = int.from_bytes(pe.read(4), "little")
+        pe.seek(header + 6)
+        sections = int.from_bytes(pe.read(2), "little")
+        pe.seek(header + 20)
+        optional_header = int.from_bytes(pe.read(2), "little")
+        pe.seek(header + 24 + optional_header)
+        table = pe.read(40 * sections)
+    return any(
+        table[i : i + 8].rstrip(b"\0") == b".cmdline" for i in range(0, len(table), 40)
+    )
+
+
+def ukis_without_cmdline(esp: Path) -> list[Path]:
+    # systemd-stub ignores the command line of the boot menu and of Type 1
+    # entries under Secure Boot only when the UKI carries its own .cmdline
+    ukis = [
+        *esp.glob("EFI/Linux/*.efi"),
+        *esp.glob("EFI/snapper-sdboot/*/snapshots.efi"),
+    ]
+    return [uki for uki in ukis if not has_cmdline_section(uki)]
+
+
+def keys_on_encrypted_disk() -> bool:
+    source = run(["findmnt", "-no", "SOURCE", "--target", "/var/lib"]).stdout.strip()
+    # btrfs appends the subvolume, as in /dev/mapper/root[/@]
+    source = source.split("[", 1)[0]
+    return "crypt" in run(["lsblk", "-nso", "TYPE", source]).stdout.split()
+
+
+def warn_unencrypted_keys() -> None:
+    if keys_on_encrypted_disk():
+        return
+    print(
+        color(
+            "HIGH",
+            f"The root file system is not encrypted. Anyone who can read the disk can copy the keys in "
+            f"{SBCTL_KEYS} and sign a changed UKI or kernel command line that this machine then boots.",
+        )
+    )
+
+
+def check_system() -> None:
+    if not Path("/sys/firmware/efi").exists():
+        die("Secure Boot is only supported on UEFI systems.")
+    if run(["bootctl", "is-installed", "--graceful"]).returncode != 0:
+        die(
+            "systemd-boot is not installed. For GRUB installs, use garuda-secureboot instead."
+        )
+
+
+def our_keys_enrolled(status: dict) -> bool:
+    # sbctl writes its owner GUID into the signature list of the PK it enrolls
+    if not status["installed"] or not PK_VARIABLE.exists():
+        return False
+    return uuid.UUID(status["guid"]).bytes_le in PK_VARIABLE.read_bytes()
+
+
+def enroll_keys() -> None:
+    enroll = ["sbctl", "enroll-keys", "--microsoft", "--ignore-immutable"]
+    if GARUDA_CA.exists():
+        CUSTOM_DB.mkdir(parents=True, exist_ok=True)
+        run_visible(
+            [
+                "openssl",
+                "x509",
+                "-in",
+                str(GARUDA_CA),
+                "-outform",
+                "DER",
+                "-out",
+                str(GARUDA_CA_DER),
+            ],
+            f"Converting {GARUDA_CA} failed.",
+        )
+        enroll.append("--custom")
+
+    print(color("INFO", ":: Enrolling the keys into the firmware..."))
+    run_visible(enroll, "Enrolling the keys failed. The firmware keys are unchanged.")
+
+
+def enable_secure_boot() -> None:
+    check_system()
+    status = sbctl_status()
+    enrolled = our_keys_enrolled(status)
+
+    if not enrolled and not status["setup_mode"]:
+        print(
+            color(
+                "HIGH",
+                "The firmware is not in Setup Mode, so no keys can be enrolled.\n"
+                "In the firmware settings, turn Secure Boot off and delete or reset the Secure Boot keys "
+                '(often called "Clear Secure Boot keys" or "Reset to Setup Mode"), then run this again.',
+            )
+        )
+        if ask_consent("Reboot into the firmware settings now?"):
+            run_visible(
+                ["systemctl", "reboot", "--firmware-setup"],
+                "Rebooting into the firmware settings failed.",
+            )
+        sys.exit(1)
+
+    esp = esp_path()
+    print(color("INFO", "This will:"))
+    print("  - create Secure Boot keys for this machine with sbctl, unless they exist")
+    print(
+        "  - enroll them together with Microsoft's keys, so Windows and the firmware of add-in cards keep working"
+    )
+    if GARUDA_CA.exists():
+        print(
+            "  - enroll the Garuda Linux certificate, so signed Garuda boot media and UKIs boot as well"
+        )
+    print(
+        f"  - sign every UKI that is built from now on through {UKI_CONF}, and systemd-boot on {esp}"
+    )
+    warn_unencrypted_keys()
+    if not ask_consent("Continue?"):
+        sys.exit(0)
+
+    if not status["installed"]:
+        print(color("INFO", ":: Creating Secure Boot keys..."))
+        run_visible(["sbctl", "create-keys"], "Creating the keys failed.")
+
+    if enrolled:
+        print(color("INFO", ":: The keys of this machine are enrolled already."))
+    else:
+        enroll_keys()
+
+    write_uki_conf()
+    rebuild_ukis()
+    sign_systemd_boot()
+    sign_other_files(esp)
+
+    left = unsigned_esp_files(esp)
+    if left:
+        print_paths(
+            "HIGH",
+            "These EFI binaries are still unsigned and will not start with Secure Boot on:",
+            left,
+        )
+
+    no_cmdline = ukis_without_cmdline(esp)
+    if no_cmdline:
+        print_paths(
+            "CRITICAL",
+            "These UKIs carry no kernel command line, so the boot menu could change theirs:",
+            no_cmdline,
+        )
+        die(f"Check /etc/kernel/cmdline and {UKI_CONF}, then run --install again.")
+
+    print(
+        color(
+            "GREEN",
+            ":: Secure Boot support has been enabled. Reboot and turn Secure Boot on in the firmware settings.",
+        )
+    )
+
+
+def disable_secure_boot() -> None:
+    check_system()
+    if sbctl_status()["secure_boot"]:
+        die(
+            "Secure Boot is on. Turn it off in the firmware settings first, "
+            "otherwise the next kernel update builds unsigned UKIs that do not start."
+        )
+
+    remove_uki_conf()
+    run(["sbctl", "remove-file", str(SYSTEMD_BOOT)])
+    SYSTEMD_BOOT_SIGNED.unlink(missing_ok=True)
+
+    print(
+        color(
+            "GREEN",
+            ":: New UKIs are no longer signed. The keys stay enrolled in the firmware and in "
+            f"{SBCTL_KEYS}. To remove them from the firmware, reset its Secure Boot keys.",
+        )
+    )
+
+
+def show_status() -> None:
+    status = sbctl_status()
+
+    def line(ok: bool, good: str, bad: str) -> None:
+        print(color("GREEN", good) if ok else color("HIGH", bad))
+
+    line(status["installed"], "Secure Boot keys exist.", "No Secure Boot keys exist.")
+    line(
+        uki_conf_signing(),
+        "New UKIs are signed.",
+        "New UKIs are not signed.",
+    )
+    line(
+        status["secure_boot"],
+        "Secure Boot is on.",
+        "Secure Boot is off in the firmware settings.",
+    )
+    if status["setup_mode"]:
+        print(color("INFO", "The firmware is in Setup Mode."))
+    if status["installed"]:
+        warn_unencrypted_keys()
+    if not uki_conf_signing():
+        print(
+            color(
+                "INFO",
+                "To set up Secure Boot, run this script with --install as root.",
+            )
+        )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Set up Secure Boot with sbctl on Garuda Linux systems that boot systemd-boot."
+    )
+    parser.add_argument(
+        "--forcetty",
+        action="store_true",
+        help="Force color output even when not connected to a TTY.",
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--install",
+        action="store_true",
+        help="Create and enroll keys and sign systemd-boot and the UKIs.",
+    )
+    group.add_argument(
+        "--uninstall",
+        action="store_true",
+        help="Stop signing new UKIs. Secure Boot must be off.",
+    )
+    args = parser.parse_args()
+
+    if not sys.stdout.isatty() and not args.forcetty:
+        for key in COLORS:
+            COLORS[key] = ""
+
+    # sbctl reads its key directory, which only root can
+    if os.geteuid() != 0:
+        die("This script must be run as root.")
+
+    if args.install:
+        enable_secure_boot()
+    elif args.uninstall:
+        disable_secure_boot()
+    else:
+        show_status()
+
+
+if __name__ == "__main__":
+    main()

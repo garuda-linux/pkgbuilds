@@ -1,0 +1,17 @@
+# Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
+
+pkgname=garuda-secureboot-sdboot
+pkgver=0.0.1
+pkgrel=1
+pkgdesc='Secure Boot with sbctl for Garuda Linux systems that boot systemd-boot'
+arch=(any)
+url='https://gitlab.com/garuda-linux/pkgbuilds'
+license=(GPL-3.0-or-later)
+depends=(python sbctl sbsigntools openssl garuda-systemd-boot)
+conflicts=(garuda-secureboot)
+source=(garuda-secureboot-sdboot)
+sha256sums=('60fcb249793baae1b7c56fc56f910990aa9eee67acb1d703655b4492dfcd6525')
+
+package() {
+  install -Dm755 garuda-secureboot-sdboot "$pkgdir/usr/bin/garuda-secureboot-sdboot"
+}

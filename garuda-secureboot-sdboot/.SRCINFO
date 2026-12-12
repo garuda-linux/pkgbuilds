@@ -1,0 +1,17 @@
+pkgbase = garuda-secureboot-sdboot
+	pkgdesc = Secure Boot with sbctl for Garuda Linux systems that boot systemd-boot
+	pkgver = 0.0.1
+	pkgrel = 1
+	url = https://gitlab.com/garuda-linux/pkgbuilds
+	arch = any
+	license = GPL-3.0-or-later
+	depends = python
+	depends = sbctl
+	depends = sbsigntools
+	depends = openssl
+	depends = garuda-systemd-boot
+	conflicts = garuda-secureboot
+	source = garuda-secureboot-sdboot
+	sha256sums = 60fcb249793baae1b7c56fc56f910990aa9eee67acb1d703655b4492dfcd6525
+
+pkgname = garuda-secureboot-sdboot
