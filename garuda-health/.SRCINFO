@@ -5,7 +5,7 @@ pkgbase = garuda-health
 	arch = any
 	license = GPL-3.0-or-later
 	source = garuda-health
-	sha512sums = 27a3cefc9e071f4ff4379d73104fac0ea0dfd261703c8863d34a1a14594f15ecac8ac265743a406ee5c29defbc7c5e9236f440e3187035a596a146fe5ef356b7
+	sha512sums = 1d59abdaaabdd90f7fcf4e1540cb5ddf59cc72a6b4ccb1fc4684397b5f4b4d2b8c84e5a2ed49145a8339d55bfc562a3ac999350e06e672d4181d21463e690264
 
 pkgname = garuda-health
 	depends = garuda-update
