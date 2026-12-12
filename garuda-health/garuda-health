@@ -212,6 +212,13 @@ def run_shell_command(command: str, timeout: int = 10) -> ShellResult:
     except subprocess.TimeoutExpired:
         return ShellResult(124, "", f"Command timed out after {timeout} seconds.")
 
+def systemd_boot_installed() -> bool:
+    # bootctl is-installed needs root because the ESP is mounted with dmask=0077
+    return cache.get("garuda-systemd-boot").installed
+
+def snapper_support_package() -> str:
+    return "snapper-support-sdboot" if systemd_boot_installed() else "snapper-support"
+
 def get_systemd_service_status(service_name: str) -> Optional[SystemdStatus]:
     """
     Check the status and enablement state of a systemd service.
@@ -1170,12 +1177,13 @@ def check_snapper_services() -> HealthCheck:
     :return: A HealthCheckResult if the snapper services are not running .
     """
     def check() -> HealthCheckResult:
-        if not cache.get("snapper-support").installed:
+        support_package = snapper_support_package()
+        if not cache.get(support_package).installed:
             return HealthCheckResult(Severity.INFO, Issue(
                 "Snapper (automatic btrfs system restore) is not installed and configured" if not cache.get("snapper").installed else
                 "Snapper (automatic btrfs system restore) is not using the official Garuda Linux configuration",
                 fix=fix_install_packages,
-                details={"packages": ["snapper-support"]}
+                details={"packages": [support_package]}
             ))
         if not (service := get_systemd_service_status("snapper-cleanup.timer")):
             return HealthCheckResult(Severity.ERROR)
@@ -1189,7 +1197,7 @@ def check_snapper_services() -> HealthCheck:
                 )
             )
         return HealthCheckResult(Severity.NO_ISSUE)
-    return HealthCheck(check, ["snapper-support", "snapper"])
+    return HealthCheck(check, ["snapper-support", "snapper-support-sdboot", "snapper", "garuda-systemd-boot"])
 
 def check_snapper_config() -> HealthCheck:
     """
@@ -1198,7 +1206,7 @@ def check_snapper_config() -> HealthCheck:
     :return: A HealthCheckResult if the snapper configuration is incorrect .
     """
     def check() -> HealthCheckResult:
-        if not cache.get("snapper-support").installed:
+        if not cache.get(snapper_support_package()).installed:
             return HealthCheckResult(Severity.NOT_APPLICABLE)
         if not os.path.exists("/etc/snapper/configs/root"):
             return HealthCheckResult(
@@ -1217,7 +1225,7 @@ def check_snapper_config() -> HealthCheck:
                 )
             )
         return HealthCheckResult(Severity.NO_ISSUE)
-    return HealthCheck(check, ["snapper-support"])
+    return HealthCheck(check, ["snapper-support", "snapper-support-sdboot", "garuda-systemd-boot"])
 
 def check_kernels_in_boot() -> HealthCheck:
     """
@@ -1295,16 +1303,17 @@ def check_efi_bootmgr() -> HealthCheck:
         result = run_shell_command("efibootmgr | awk 'match($0,/^BootCurrent: ([0-9a-fA-F]{4})$/,out) { current=out[1] } match($0,/^Boot([0-9a-fA-F]{4})\\*? ([^:]+)\\t/,out) { if (out[1]==current) print out[2] }'")
         if result.exit_code != 0 or not result.stdout.strip():
             return HealthCheckResult(Severity.ERROR)
-        if result.stdout.strip().lower() != "garuda":
+        expected = "Linux Boot Manager" if systemd_boot_installed() else "Garuda"
+        if result.stdout.strip().lower() != expected.lower():
             return HealthCheckResult(
                 Severity.LOW,
                 Issue(
-                    f'"Garuda" is not the current bootloader: https://wiki.garudalinux.org/why-garuda-bootloader',
+                    f'"{expected}" is not the current bootloader: https://wiki.garudalinux.org/why-garuda-bootloader',
                     fix=None
                 )
             )
         return HealthCheckResult(Severity.NO_ISSUE)
-    return HealthCheck(check, [])
+    return HealthCheck(check, ["garuda-systemd-boot"])
 
 def check_for_packagekit() -> HealthCheck:
     """

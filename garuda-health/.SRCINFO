@@ -1,11 +1,11 @@
 pkgbase = garuda-health
 	pkgdesc = The Garuda Linux health checker command
-	pkgver = 1.12.0
+	pkgver = 1.13.0
 	pkgrel = 1
 	arch = any
 	license = GPL-3.0-or-later
 	source = garuda-health
-	sha512sums = aaf8ba48988f425c2109479b00edc6f0bc83792e61328c410f37550412229c757bc47db18909f1796469c2e3d4e8c0ee3f4841dadb6da4e20d648eaeac4ffb09
+	sha512sums = 27a3cefc9e071f4ff4379d73104fac0ea0dfd261703c8863d34a1a14594f15ecac8ac265743a406ee5c29defbc7c5e9236f440e3187035a596a146fe5ef356b7
 
 pkgname = garuda-health
 	depends = garuda-update
