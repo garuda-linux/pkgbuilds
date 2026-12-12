@@ -2,7 +2,7 @@
 
 pkgname=garuda-dracut-support
 pkgdesc="Dracut support for Garuda Linux"
-pkgver=1.9.2
+pkgver=1.9.3
 pkgrel=1
 arch=('any')
 license=('GPL')
@@ -19,7 +19,7 @@ sha256sums=('8b48b3aa1b7599fa5060b0b3c08896d6845da0e1ccd7bf1bfc9b1892c48bf7e2'
   '6dda8b3fafac620e87e5f66f810cdeef8a1ff1c1c688bd7e96159f3e53f98786'
   'c3ca940764f48ea92dff0e36f111d2fa531199ae3b2f04b9538c046e4e455848'
   '9ceb09b5d53376426eac6f9f6b181b7d10ce63371ee2c1773e49edd1271807de'
-  'e87a4e5a841a967af21d86e1b596ed330d3bff02539f8047e9f2ccfeae63f7a6'
+  '4fd32d59d474ed48840a4279c888536e0347f8b4f59881711910ec3d32308be7'
   '88c3d812e4c131552cab7d5aef8cee0683315a15c629b693f3f73792af1dabea'
   'fe47d4c496caf6685d16b8c405df65ae78da0e0cfcec77e76fa49eff17a1a653'
   'ac5bf93fe23269837081631208138e956ae201b80e55d9cc836b7841909ef30a'
@@ -31,7 +31,7 @@ package() {
   depends=('dracut>=108' 'zstd' 'diffutils')
   optdepends=("bootvine: live tree of boot jobs, also in the initrd"
     "garuda-bootvine-kmscon: bootvine inside kmscon in the initrd")
-  conflicts=('mkinitcpio' 'mkinitcpio-openswap' 'mkinitcpio-systemd-tool' 'garuda-bootctl-dracut' 'dracut-hook')
+  conflicts=('mkinitcpio' 'mkinitcpio-openswap' 'mkinitcpio-systemd-tool' 'garuda-bootctl-dracut' 'dracut-hook' 'bootvine<0.3.0')
 
   cd "$srcdir" || exit
   # Dracut config
