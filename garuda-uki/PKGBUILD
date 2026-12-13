@@ -1,0 +1,22 @@
+# Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
+
+pkgname=garuda-uki
+_kver=7.3.8-2
+pkgver=${_kver/-/.}
+pkgrel=1
+pkgdesc='Signed generic UKIs of linux-garuda for the rescue and Easy Anti-Cheat entries of systemd-boot'
+arch=(any)
+url='https://gitlab.com/garuda-linux/tools/image-builder'
+license=(GPL-2.0-only GPL-2.0-or-later GPL-3.0-or-later LGPL-2.1-or-later)
+depends=('systemd>=261')
+install=$pkgname.install
+_registry="https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/$pkgname/$_kver"
+source=("garuda-linux-garuda-$_kver.efi::$_registry/garuda-linux-garuda.efi"
+  "garuda-linux-garuda-eac-$_kver.efi::$_registry/garuda-linux-garuda-eac.efi")
+sha256sums=('c57b87b0665443168250406e2594fa7355c16caa822065955aae164289175250'
+  'a067e265b94bef8d2039bf7298499dece881565a2e39c82edce540692dfcc05b')
+
+package() {
+  install -Dm644 "garuda-linux-garuda-$_kver.efi" "$pkgdir/usr/lib/$pkgname/garuda-linux-garuda.efi"
+  install -Dm644 "garuda-linux-garuda-eac-$_kver.efi" "$pkgdir/usr/lib/$pkgname/garuda-linux-garuda-eac.efi"
+}
