@@ -293,7 +293,7 @@ def enroll_keys() -> None:
     run_visible(enroll, "Enrolling the keys failed. The firmware keys are unchanged.")
 
 
-def enable_secure_boot() -> None:
+def enable_secure_boot(yes: bool) -> None:
     check_system()
     status = sbctl_status()
     enrolled = our_keys_enrolled(status)
@@ -328,7 +328,7 @@ def enable_secure_boot() -> None:
         f"  - sign every UKI that is built from now on through {UKI_CONF}, and systemd-boot on {esp}"
     )
     warn_unencrypted_keys()
-    if not ask_consent("Continue?"):
+    if not yes and not ask_consent("Continue?"):
         sys.exit(0)
 
     if not status["installed"]:
@@ -441,6 +441,11 @@ def main() -> None:
         action="store_true",
         help="Stop signing new UKIs. Secure Boot must be off.",
     )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="With --install, do not ask before the changes. Unknown EFI binaries still stay unsigned unless confirmed.",
+    )
     args = parser.parse_args()
 
     if not sys.stdout.isatty() and not args.forcetty:
@@ -452,7 +457,7 @@ def main() -> None:
         die("This script must be run as root.")
 
     if args.install:
-        enable_secure_boot()
+        enable_secure_boot(args.yes)
     elif args.uninstall:
         disable_secure_boot()
     else:
