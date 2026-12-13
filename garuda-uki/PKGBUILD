@@ -3,7 +3,7 @@
 pkgname=garuda-uki
 _kver=7.3.8-2
 pkgver=${_kver/-/.}
-pkgrel=2
+pkgrel=3
 pkgdesc='Signed generic UKIs of linux-garuda for the rescue and Easy Anti-Cheat entries of systemd-boot'
 arch=(any)
 url='https://gitlab.com/garuda-linux/tools/image-builder'
@@ -21,8 +21,8 @@ source=(
   "garuda-linux-garuda-eac-$_kver.efi::$_registry/garuda-linux-garuda-eac.efi"
 )
 sha256sums=(
-  c57b87b0665443168250406e2594fa7355c16caa822065955aae164289175250
-  a067e265b94bef8d2039bf7298499dece881565a2e39c82edce540692dfcc05b
+  6e0c3c97deff6d02516114f4bdb0beec6aa2d339d7e2e6a16dd7d5a4589ed529
+  89a2aa40c9c28d5001168e72a3b0fb4cfab470b26a4fab00c95db20ea837c64f
 )
 
 package() {
