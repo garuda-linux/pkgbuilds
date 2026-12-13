@@ -20,7 +20,7 @@ _unlink() {
 		grep -Eqs '^uki[[:space:]]+/.*/garuda-linux-garuda(-eac)?\.efi[[:space:]]*$' "$entry" || continue
 		id="${entry##*/}"
 		id="${id%.conf}"
-		bootctl unlink "${id%+*}"
+		bootctl unlink "${id%+*}.conf"
 	done
 }
 

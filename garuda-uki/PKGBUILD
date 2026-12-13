@@ -3,7 +3,7 @@
 pkgname=garuda-uki
 _kver=7.3.8-2
 pkgver=${_kver/-/.}
-pkgrel=1
+pkgrel=2
 pkgdesc='Signed generic UKIs of linux-garuda for the rescue and Easy Anti-Cheat entries of systemd-boot'
 arch=(any)
 url='https://gitlab.com/garuda-linux/tools/image-builder'
