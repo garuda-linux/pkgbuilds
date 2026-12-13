@@ -1,0 +1,31 @@
+Subject: [PATCH] fstab: UUID= of the filesystem in an encrypted container
+
+/etc/fstab named encrypted filesystems by their mapper path
+/dev/mapper/luks-*. The generic UKIs have no root= and open the root
+container through systemd-gpt-auto-generator as /dev/mapper/root, so every
+fstab mount failed and the boot ended in emergency mode. The UUID of the
+filesystem resolves under either name. ZFS keeps the mapper path.
+
+--- a/src/modules/fstab/main.py
++++ b/src/modules/fstab/main.py
+@@ -15,6 +15,7 @@
+ import os
+ import re
+ import copy
++import subprocess
+ 
+ import libcalamares
+ 
+@@ -280,7 +281,11 @@
+             options = "subvol={},".format(partition["subvol"]) + options
+ 
+         device = None
+-        if luks_mapper_name:
++        if luks_mapper_name and filesystem != "zfs":
++            # The generic UKIs open the container through gpt-auto as /dev/mapper/root
++            mapper = "/dev/mapper/" + luks_mapper_name
++            device = "UUID=" + subprocess.check_output(["blkid", "-s", "UUID", "-o", "value", mapper], text=True).strip()
++        elif luks_mapper_name:
+             device = "/dev/mapper/" + luks_mapper_name
+         elif partition["uuid"]:
+             device = "UUID=" + partition["uuid"]
