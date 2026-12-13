@@ -7,16 +7,24 @@ pkgrel=1
 pkgdesc="Bash configuration for Garuda Linux"
 arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/settings/$pkgname"
-license=('GPL')
-depends=('bash'
-  'bash-completion'
-  'garuda-starship-prompt'
-  'ugrep')
-makedepends=('git')
-source=('bashrc' 'bashrc-setup.desktop' 'stub')
-sha256sums=('c22fa1a0f372d9f5b7199a251d79e8707105dea1750b7514c96d24dc48e6ae5f'
-  '8eed6302b7a8674b3a1784c599a7d7ae73e76ea8992ec324f62ec6b45f469cd5'
-  '5c69f8a2f7be29be7605716a2d9f1121120dae0c157feb0874042e4f1e55fc0e')
+license=(GPL)
+depends=(
+  bash
+  bash-completion
+  garuda-starship-prompt
+  ugrep
+)
+makedepends=(git)
+source=(
+  bashrc
+  bashrc-setup.desktop
+  stub
+)
+sha256sums=(
+  c22fa1a0f372d9f5b7199a251d79e8707105dea1750b7514c96d24dc48e6ae5f
+  8eed6302b7a8674b3a1784c599a7d7ae73e76ea8992ec324f62ec6b45f469cd5
+  5c69f8a2f7be29be7605716a2d9f1121120dae0c157feb0874042e4f1e55fc0e
+)
 
 package() {
   install -D -m644 stub "$pkgdir/etc/skel/.bashrc_garuda"

@@ -8,18 +8,49 @@ pkgver=3.4.3.r27.g4d40f44dc
 _commit=4d40f44dc8eaf5cf3dc19fba49be8444ff861392
 pkgrel=5
 pkgdesc='Distribution-independent installer framework'
-arch=('i686' 'x86_64')
+arch=(
+  i686
+  x86_64
+)
 url="https://calamares.codeberg.page"
-license=('LGPL')
-conflicts=('calamares' 'calamares-dev')
-provides=('calamares' 'calamares-dev')
-replaces=('calamares-dev')
-depends=('kconfig' 'kcoreaddons' 'kiconthemes' 'ki18n' 'solid' 'yaml-cpp' 'kpmcore'
-  'boost-libs' 'ckbcomp' 'hwinfo' 'qt6-svg' 'polkit-qt6'
-  'squashfs-tools' 'libpwquality' 'python' 'python-distutils-extra')
-makedepends=('extra-cmake-modules' 'qt6-tools' 'qt6-translations' 'git' 'boost')
+license=(LGPL)
+conflicts=(
+  calamares
+  calamares-dev
+)
+provides=(
+  calamares
+  calamares-dev
+)
+replaces=(calamares-dev)
+depends=(
+  kconfig
+  kcoreaddons
+  kiconthemes
+  ki18n
+  solid
+  yaml-cpp
+  kpmcore
+  boost-libs
+  ckbcomp
+  hwinfo
+  qt6-svg
+  polkit-qt6
+  squashfs-tools
+  libpwquality
+  python
+  python-distutils-extra
+)
+makedepends=(
+  extra-cmake-modules
+  qt6-tools
+  qt6-translations
+  git
+  boost
+)
 
-source+=(git+https://codeberg.org/Calamares/calamares.git#commit="${_commit}"
+source+=(
+  git+https://codeberg.org/Calamares/calamares.git#commit="${_commit}"
   0001-welcome-Add-efi-check.patch
   0002-partition-report-Next-state-after-loading.patch
   0003-partition-keep-Next-disabled-while-scanning.patch
@@ -39,24 +70,27 @@ source+=(git+https://codeberg.org/Calamares/calamares.git#commit="${_commit}"
   https://codeberg.org/Calamares/calamares/commit/201bcb812e502f7e1d250ef2c7b6cd7d548e58a0.patch
   https://codeberg.org/Calamares/calamares/commit/bf32697dae867f8b3ee597bacb619b83dc617556.patch
   https://codeberg.org/Calamares/calamares/commit/273dba651461a74f063694c7f34918f1507e67cd.patch
-  0009-fstab-uuid-for-encrypted-filesystems.patch)
-sha256sums=('98924c2c8820163f910e2808afee30f3ecf646278f453952b139bc5b943c59de'
-  'f0d818c865bccd7af4b3ffa9451f84c7d95afb27e3f58d478941990cbf7daa1a'
-  '517aa76e7cc6e220f14a8be6316c706e842ad10d101c410fdd62b49dd2d54d03'
-  '6b3855ccccaa7f729cc94e8ecee2b5e9bd1b51ce052ddc3b8f342da73af4623f'
-  'fdc7676ffa797d4c62a6a558978c32af97c39968fdcd29d8a36efb474c24cb02'
-  '3b8942fe97897d6b9e0623bc9ab66e42024ff289ff3304c2e087191e7a2c3358'
-  '374e64af624f4115a1618338cb89feb9861499d00c79bb25db030e2db0ed2c13'
-  '5a4e5d1628125a4185741437111085dc77e05da3951f9741cfaee439572fdf32'
-  '6eee897e6f2c4a55daaaa02db1e939b4c48adb95405ffe9c113142fecc73c5b8'
-  '83634ef721534e3091f6cf89262e1e07861978fdd4dc28ab44df26d1f11aefa3'
-  '5eb259b63fc964910b7575464b4f5e8deaafb67d0501c2f93e47777edc0984a0'
-  '1073c351feae7acabe91c3aa9972e8de9c399c12d3746ea1ece88b4963db5c7c'
-  '4722a601f79759d257d7c3ab6dbc3e619fe140c0ab701dcf4b54db8bd697427b'
-  '8e9f7a53390cc94d532eb5ed14971d09d3a1d408fe81ea2851b3ada04cab619a'
-  '60a09788528595178d3fb86bcbd78f273f5792178b9d4b53f8f0cddaf18bab8a'
-  'ce4975fdcf2bd30590061cb2d82fb323922722a0beeed9a5ad1d30aa0d0fe399'
-  '4eebf9a03f40ffb4093b0759083971f447bf048a0fe7abaca81c560c5a52fe6d')
+  0009-fstab-uuid-for-encrypted-filesystems.patch
+)
+sha256sums=(
+  98924c2c8820163f910e2808afee30f3ecf646278f453952b139bc5b943c59de
+  f0d818c865bccd7af4b3ffa9451f84c7d95afb27e3f58d478941990cbf7daa1a
+  517aa76e7cc6e220f14a8be6316c706e842ad10d101c410fdd62b49dd2d54d03
+  6b3855ccccaa7f729cc94e8ecee2b5e9bd1b51ce052ddc3b8f342da73af4623f
+  fdc7676ffa797d4c62a6a558978c32af97c39968fdcd29d8a36efb474c24cb02
+  3b8942fe97897d6b9e0623bc9ab66e42024ff289ff3304c2e087191e7a2c3358
+  374e64af624f4115a1618338cb89feb9861499d00c79bb25db030e2db0ed2c13
+  5a4e5d1628125a4185741437111085dc77e05da3951f9741cfaee439572fdf32
+  6eee897e6f2c4a55daaaa02db1e939b4c48adb95405ffe9c113142fecc73c5b8
+  83634ef721534e3091f6cf89262e1e07861978fdd4dc28ab44df26d1f11aefa3
+  5eb259b63fc964910b7575464b4f5e8deaafb67d0501c2f93e47777edc0984a0
+  1073c351feae7acabe91c3aa9972e8de9c399c12d3746ea1ece88b4963db5c7c
+  4722a601f79759d257d7c3ab6dbc3e619fe140c0ab701dcf4b54db8bd697427b
+  8e9f7a53390cc94d532eb5ed14971d09d3a1d408fe81ea2851b3ada04cab619a
+  60a09788528595178d3fb86bcbd78f273f5792178b9d4b53f8f0cddaf18bab8a
+  ce4975fdcf2bd30590061cb2d82fb323922722a0beeed9a5ad1d30aa0d0fe399
+  4eebf9a03f40ffb4093b0759083971f447bf048a0fe7abaca81c560c5a52fe6d
+)
 
 pkgver() {
   cd "$srcdir/calamares" || exit

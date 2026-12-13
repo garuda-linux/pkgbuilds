@@ -4,19 +4,23 @@
 pkgname=jack-support
 pkgver=1
 pkgrel=2
-arch=('any')
+arch=(any)
 url="https://wiki.archlinux.org/index.php/JACK_Audio_Connection_Kit"
-license=('GPL')
+license=(GPL)
 pkgdesc="Meta-package for JACK support"
-depends=("a2jmidid"
-  "celt"
-  "jack"
-  "jack_capture"
-  "jack_utils"
-  "libffado"
-  "python-dbus"
-  "realtime-privileges"
-  "zita-ajbridge")
-optdepends=('qjackctl: A Qt front-end for the JACK low-latency audio server'
-  'cadence: JACK toolbox for audio production')
+depends=(
+  a2jmidid
+  celt
+  jack
+  jack_capture
+  jack_utils
+  libffado
+  python-dbus
+  realtime-privileges
+  zita-ajbridge
+)
+optdepends=(
+  'qjackctl: A Qt front-end for the JACK low-latency audio server'
+  'cadence: JACK toolbox for audio production'
+)
 install="$pkgname".install

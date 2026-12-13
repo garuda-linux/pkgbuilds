@@ -6,14 +6,14 @@ pkgdesc='Tweaks to preserve power on Garuda Linux'
 pkgver="2.0.1"
 _commit='5696884dabe47a3475ae5e2e998452efb9af667b'
 pkgrel=1
-arch=('any')
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/settings/$pkgname"
-license=('GPL')
-makedepends=('coreutils')
+license=(GPL)
+makedepends=(coreutils)
 source=("https://gitlab.com/garuda-linux/themes-and-settings/settings/powersave-tweaks/-/archive/${_commit}/powersave-tweaks-${_commit}.tar.gz")
-sha256sums=('SKIP')
-depends=('hdparm')
-conflicts=('performanace-tweaks')
+sha256sums=(SKIP)
+depends=(hdparm)
+conflicts=(performanace-tweaks)
 
 package() {
   install -d "$pkgdir/usr/lib"

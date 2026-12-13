@@ -4,12 +4,12 @@ pkgname="plymouth-theme-garuda-bgrt"
 pkgdesc="Plymouth theme using the UEFI logo with branding for Garuda Linux"
 pkgver=1.0.0
 pkgrel=3
-arch=("any")
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/artwork/$pkgname"
-license=("GPL")
-makedepends=("git")
+license=(GPL)
+makedepends=(git)
 source=("$url/-/archive/$pkgver/plymouth-theme-garuda-bgrt-$pkgver.tar.gz")
-sha256sums=('7c0f80ba2ad45b2ad522ba60de3d42f840069d2a5b4ee40158dfc4e236395b90')
+sha256sums=(7c0f80ba2ad45b2ad522ba60de3d42f840069d2a5b4ee40158dfc4e236395b90)
 install=$pkgname.install
 
 package() {

@@ -6,16 +6,18 @@ pkgdesc='Garuda Linux XFCE settings'
 pkgver="1.0.5"
 _commit='e135069e6acaaf30429162f522d6bd35b078a3ca'
 pkgrel=1
-arch=('any')
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/settings/$pkgname"
-license=('GPL')
-makedepends=('coreutils')
+license=(GPL)
+makedepends=(coreutils)
 source=("https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-xfce-settings/-/archive/${_commit}/garuda-xfce-settings-${_commit}.tar.gz")
-sha256sums=('SKIP')
-depends=('noto-fonts'
-  'garuda-common-settings')
-provides=('garuda-desktop-settings')
-conflicts=('garuda-desktop-settings')
+sha256sums=(SKIP)
+depends=(
+  noto-fonts
+  garuda-common-settings
+)
+provides=(garuda-desktop-settings)
+conflicts=(garuda-desktop-settings)
 install="$pkgname".install
 
 package() {

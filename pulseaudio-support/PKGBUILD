@@ -4,23 +4,27 @@
 pkgname=pulseaudio-support
 pkgver=1
 pkgrel=10
-arch=('any')
+arch=(any)
 url="https://wiki.archlinux.org/index.php/PulseAudio"
-license=('GPL')
+license=(GPL)
 pkgdesc="Meta-package for PulseAudio support"
-depends=("pulseaudio"
-  "pulseaudio-alsa"
-  "pulseaudio-bluetooth"
-  "pulseaudio-equalizer"
-  "pulseaudio-jack"
-  "pulseaudio-lirc"
-  "pulseaudio-rtp"
-  "pulseaudio-zeroconf"
-  "sof-firmware")
-optdepends=('pavucontrol: A GTK volume control tool for PulseAudio'
+depends=(
+  pulseaudio
+  pulseaudio-alsa
+  pulseaudio-bluetooth
+  pulseaudio-equalizer
+  pulseaudio-jack
+  pulseaudio-lirc
+  pulseaudio-rtp
+  pulseaudio-zeroconf
+  sof-firmware
+)
+optdepends=(
+  'pavucontrol: A GTK volume control tool for PulseAudio'
   'pavucontrol-qt: A QT volume control tool for PulseAudio'
   'pulseaudio-equalizer-ladspa: A GUI equalizer for PulseAudio'
   'pasystray: PulseAudio system tray'
   'paprefs: Configuration dialog for PulseAudio'
-  'pulseaudio-ctl: Control PulseAudio volume from the shell or mapped eyboard shortcuts')
-conflicts=("pipewire-support")
+  'pulseaudio-ctl: Control PulseAudio volume from the shell or mapped eyboard shortcuts'
+)
+conflicts=(pipewire-support)

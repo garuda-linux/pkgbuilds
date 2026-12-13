@@ -5,24 +5,34 @@ pkgver=1.1.0
 pkgrel=1
 _nerdver=3.5.1
 pkgdesc="bootvine inside kmscon with JetBrainsMono Nerd Font Mono, in the initrd, stage 2 and at shutdown"
-arch=('any')
+arch=(any)
 url="https://gitlab.com/garuda-linux/pkgbuilds"
-license=('GPL-3.0-or-later' 'OFL-1.1-no-RFN')
-depends=('bootvine' 'kmscon')
+license=(
+  GPL-3.0-or-later
+  OFL-1.1-no-RFN
+)
+depends=(
+  bootvine
+  kmscon
+)
 optdepends=('garuda-dracut-support: bootvine inside kmscon in the dracut initrd')
 conflicts=('garuda-dracut-support<1.9.1')
-source=("jetbrainsmono-$_nerdver.tar.xz::https://github.com/ryanoasis/nerd-fonts/releases/download/v$_nerdver/JetBrainsMono.tar.xz"
+source=(
+  "jetbrainsmono-$_nerdver.tar.xz::https://github.com/ryanoasis/nerd-fonts/releases/download/v$_nerdver/JetBrainsMono.tar.xz"
   bootvine-kmscon
   bootvine-kmscon.conf
   bootvine-shutdown-kmscon.conf
   module-setup.sh
-  11-garuda-bootvine-kmscon.conf)
-sha256sums=('04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf'
-  'd3b33dd76b42eaaba00a65c81096a78da7c1a216d5a65524a60a6e681bde0661'
-  'bf8736779777676c4067918b935bf6a80c5ffdb40d5e74bbb01796fcca880605'
-  '1e22330b00a2e7aa16aa6753f9a150b399aeabdc040f863c96b1d5b450f4ddd8'
-  '62514ebba63eb0ded6220e9101afc29fb90abda5deece8972fee9682e01faad7'
-  'a1fa0910dc6b80148172e43e903340505685683f1bb8acd377e863f3cb136a3d')
+  11-garuda-bootvine-kmscon.conf
+)
+sha256sums=(
+  04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
+  d3b33dd76b42eaaba00a65c81096a78da7c1a216d5a65524a60a6e681bde0661
+  bf8736779777676c4067918b935bf6a80c5ffdb40d5e74bbb01796fcca880605
+  1e22330b00a2e7aa16aa6753f9a150b399aeabdc040f863c96b1d5b450f4ddd8
+  62514ebba63eb0ded6220e9101afc29fb90abda5deece8972fee9682e01faad7
+  a1fa0910dc6b80148172e43e903340505685683f1bb8acd377e863f3cb136a3d
+)
 
 package() {
   # Own directory, ttf-jetbrains-mono-nerd ships the same file names in /usr/share/fonts/TTF

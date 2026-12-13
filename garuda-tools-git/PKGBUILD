@@ -7,20 +7,28 @@ _ver=0.15.6
 _branch=master
 
 pkgbase=garuda-tools-git
-pkgname=('garuda-tools-base-git'
-  'garuda-tools-pkg-git'
-  'garuda-tools-iso-git'
-  'garuda-tools-yaml-git')
+pkgname=(
+  garuda-tools-base-git
+  garuda-tools-pkg-git
+  garuda-tools-iso-git
+  garuda-tools-yaml-git
+)
 pkgver=r202.da426ca
 pkgrel=1
-arch=('x86_64' 'i686')
+arch=(
+  x86_64
+  i686
+)
 pkgdesc='Development tools for Garuda Linux'
-license=('GPL')
-groups=('garuda-tools')
+license=(GPL)
+groups=(garuda-tools)
 url='https://gitlab.com/garuda-linux/tools/garuda-tools'
-makedepends=('git' 'docbook2x')
+makedepends=(
+  git
+  docbook2x
+)
 source=("garuda-tools::git+$url.git#branch=$_branch")
-sha256sums=('SKIP')
+sha256sums=(SKIP)
 
 prepare() {
   cd "${srcdir}"/${_pkgbase} || exit
@@ -46,12 +54,21 @@ build() {
 package_garuda-tools-base-git() {
   pkgdesc='Development tools for garuda Linux (base tools)'
   provides=("garuda-tools-base=$_ver")
-  depends=('openssh' 'rsync' 'haveged' 'os-prober' 'gnupg' 'pacman-mirrorlist')
-  optdepends=('garuda-tools-pkg: Garuda Linux package tools'
+  depends=(
+    openssh
+    rsync
+    haveged
+    os-prober
+    gnupg
+    pacman-mirrorlist
+  )
+  optdepends=(
+    'garuda-tools-pkg: Garuda Linux package tools'
     'garuda-tools-iso: Garuda Linux iso tools'
-    'garuda-tools-yaml: Garuda Linux yaml tools')
-  conflicts=('garuda-tools-base')
-  backup=('etc/garuda-tools/garuda-tools.conf')
+    'garuda-tools-yaml: Garuda Linux yaml tools'
+  )
+  conflicts=(garuda-tools-base)
+  backup=(etc/garuda-tools/garuda-tools.conf)
 
   cd "${srcdir}"/${_pkgbase} || exit
   make SYSCONFDIR=/etc PREFIX=/usr DESTDIR="${pkgdir}" install_base
@@ -60,8 +77,14 @@ package_garuda-tools-base-git() {
 package_garuda-tools-pkg-git() {
   pkgdesc='Development tools for Garuda Linux (packaging tools)'
   provides=("garuda-tools-pkg=$_ver")
-  depends=('namcap' 'garuda-tools-base-git')
-  conflicts=('garuda-tools-pkg' 'devtools')
+  depends=(
+    namcap
+    garuda-tools-base-git
+  )
+  conflicts=(
+    garuda-tools-pkg
+    devtools
+  )
 
   cd "${srcdir}"/${_pkgbase} || exit
   make SYSCONFDIR=/etc PREFIX=/usr DESTDIR="${pkgdir}" install_pkg
@@ -70,8 +93,11 @@ package_garuda-tools-pkg-git() {
 package_garuda-tools-yaml-git() {
   pkgdesc='Development tools for Garuda Linux (yaml tools)'
   provides=("garuda-tools-yaml=$_ver")
-  conflicts=('garuda-tools-yaml')
-  depends=('garuda-tools-base-git' 'calamares-tools')
+  conflicts=(garuda-tools-yaml)
+  depends=(
+    garuda-tools-base-git
+    calamares-tools
+  )
 
   cd "${srcdir}"/${_pkgbase} || exit
   make SYSCONFDIR=/etc PREFIX=/usr DESTDIR="${pkgdir}" install_yaml
@@ -80,11 +106,23 @@ package_garuda-tools-yaml-git() {
 package_garuda-tools-iso-git() {
   pkgdesc='Development tools for Garuda Linux (ISO tools)'
   provides=("garuda-tools-iso=$_ver")
-  depends=('dosfstools' 'libisoburn' 'squashfs-tools' 'garuda-tools-yaml-git'
-    'dracut' 'mktorrent' 'grub' 'git' 'zsync' 'rclone')
-  conflicts=('garuda-tools-iso')
-  optdepends=('virtualbox: quickly test isos'
-    'snapd: for snapd support')
+  depends=(
+    dosfstools
+    libisoburn
+    squashfs-tools
+    garuda-tools-yaml-git
+    dracut
+    mktorrent
+    grub
+    git
+    zsync
+    rclone
+  )
+  conflicts=(garuda-tools-iso)
+  optdepends=(
+    'virtualbox: quickly test isos'
+    'snapd: for snapd support'
+  )
 
   cd "${srcdir}"/${_pkgbase} || exit
   make SYSCONFDIR=/etc PREFIX=/usr DESTDIR="${pkgdir}" install_iso

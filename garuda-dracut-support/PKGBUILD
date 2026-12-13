@@ -4,34 +4,68 @@ pkgname=garuda-dracut-support
 pkgdesc="Dracut support for Garuda Linux"
 pkgver=1.9.3
 pkgrel=1
-arch=('any')
-license=('GPL')
-source=(05-garuda.conf snapshot-overlay.sh module-setup.sh dracut-install-garuda dracut-remove-garuda dracut-rebuild 90-dracut-install.hook 60-dracut-remove.hook grub.cfg grub-btrfs.cfg garuda-dracut-support.install 10-bootvine.conf bootvine-module-setup.sh 20-systemd-bsod.conf boot-failure-module-setup.sh garuda-boot-failure.service boot-failure systemd-bsod-after-journald.conf)
-sha256sums=('8b48b3aa1b7599fa5060b0b3c08896d6845da0e1ccd7bf1bfc9b1892c48bf7e2'
-  'd736014ed6b8fec272b7c0844c685ea7b3df1f716d74f7afba0514a1357d6db2'
-  'f6e10566b400beb34a68148cad4cdf60beb6970560557f375c65ffd821b451b3'
-  '2ff9f0f77b7c7bf66f32623bbcf4724d5a264a0bc7bc98726153f25c5231ff48'
-  '06a5d72b1791ef98544cefa702c2c36ff1efb7390f1f5d8799c9df3dcfd57237'
-  '57e5e6d4c1385008db5d5a65d7f3a264fd15fa4a3573d11c9e41fcd97d315de8'
-  '4142113878ec352ec43907c9f40348206707d66ee3f94df20bbb34cdb9530d5d'
-  'ba8752c31ce8f01b8004ea78a0ef1e3177d5287092780cc2c1bbd8aaeaf1d052'
-  '215aae0750e636435601f69acf70ae150c91e1f9d1e977fda9039bdbec92889c'
-  '6dda8b3fafac620e87e5f66f810cdeef8a1ff1c1c688bd7e96159f3e53f98786'
-  'c3ca940764f48ea92dff0e36f111d2fa531199ae3b2f04b9538c046e4e455848'
-  '9ceb09b5d53376426eac6f9f6b181b7d10ce63371ee2c1773e49edd1271807de'
-  '4fd32d59d474ed48840a4279c888536e0347f8b4f59881711910ec3d32308be7'
-  '88c3d812e4c131552cab7d5aef8cee0683315a15c629b693f3f73792af1dabea'
-  'fe47d4c496caf6685d16b8c405df65ae78da0e0cfcec77e76fa49eff17a1a653'
-  'ac5bf93fe23269837081631208138e956ae201b80e55d9cc836b7841909ef30a'
-  '79993b8a2ba3572690caaaf8b9a3e0d29e3f5cba987fbaef0fd6a8568440dc82'
-  'f7351d107698a4e455066f0ce4a91662c40735836b3475bd79bbc4ffdf4be49e')
+arch=(any)
+license=(GPL)
+source=(
+  05-garuda.conf
+  snapshot-overlay.sh
+  module-setup.sh
+  dracut-install-garuda
+  dracut-remove-garuda
+  dracut-rebuild
+  90-dracut-install.hook
+  60-dracut-remove.hook
+  grub.cfg
+  grub-btrfs.cfg
+  garuda-dracut-support.install
+  10-bootvine.conf
+  bootvine-module-setup.sh
+  20-systemd-bsod.conf
+  boot-failure-module-setup.sh
+  garuda-boot-failure.service
+  boot-failure
+  systemd-bsod-after-journald.conf
+)
+sha256sums=(
+  8b48b3aa1b7599fa5060b0b3c08896d6845da0e1ccd7bf1bfc9b1892c48bf7e2
+  d736014ed6b8fec272b7c0844c685ea7b3df1f716d74f7afba0514a1357d6db2
+  f6e10566b400beb34a68148cad4cdf60beb6970560557f375c65ffd821b451b3
+  2ff9f0f77b7c7bf66f32623bbcf4724d5a264a0bc7bc98726153f25c5231ff48
+  06a5d72b1791ef98544cefa702c2c36ff1efb7390f1f5d8799c9df3dcfd57237
+  57e5e6d4c1385008db5d5a65d7f3a264fd15fa4a3573d11c9e41fcd97d315de8
+  4142113878ec352ec43907c9f40348206707d66ee3f94df20bbb34cdb9530d5d
+  ba8752c31ce8f01b8004ea78a0ef1e3177d5287092780cc2c1bbd8aaeaf1d052
+  215aae0750e636435601f69acf70ae150c91e1f9d1e977fda9039bdbec92889c
+  6dda8b3fafac620e87e5f66f810cdeef8a1ff1c1c688bd7e96159f3e53f98786
+  c3ca940764f48ea92dff0e36f111d2fa531199ae3b2f04b9538c046e4e455848
+  9ceb09b5d53376426eac6f9f6b181b7d10ce63371ee2c1773e49edd1271807de
+  4fd32d59d474ed48840a4279c888536e0347f8b4f59881711910ec3d32308be7
+  88c3d812e4c131552cab7d5aef8cee0683315a15c629b693f3f73792af1dabea
+  fe47d4c496caf6685d16b8c405df65ae78da0e0cfcec77e76fa49eff17a1a653
+  ac5bf93fe23269837081631208138e956ae201b80e55d9cc836b7841909ef30a
+  79993b8a2ba3572690caaaf8b9a3e0d29e3f5cba987fbaef0fd6a8568440dc82
+  f7351d107698a4e455066f0ce4a91662c40735836b3475bd79bbc4ffdf4be49e
+)
 install=$pkgname.install
 
 package() {
-  depends=('dracut>=108' 'zstd' 'diffutils')
-  optdepends=("bootvine: live tree of boot jobs, also in the initrd"
-    "garuda-bootvine-kmscon: bootvine inside kmscon in the initrd")
-  conflicts=('mkinitcpio' 'mkinitcpio-openswap' 'mkinitcpio-systemd-tool' 'garuda-bootctl-dracut' 'dracut-hook' 'bootvine<0.3.0')
+  depends=(
+    'dracut>=108'
+    zstd
+    diffutils
+  )
+  optdepends=(
+    "bootvine: live tree of boot jobs, also in the initrd"
+    "garuda-bootvine-kmscon: bootvine inside kmscon in the initrd"
+  )
+  conflicts=(
+    mkinitcpio
+    mkinitcpio-openswap
+    mkinitcpio-systemd-tool
+    garuda-bootctl-dracut
+    dracut-hook
+    'bootvine<0.3.0'
+  )
 
   cd "$srcdir" || exit
   # Dracut config

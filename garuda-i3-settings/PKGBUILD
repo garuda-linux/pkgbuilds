@@ -7,16 +7,16 @@ pkgdesc='Garuda Linux i3 settings'
 pkgver=1.12.19
 pkgrel=1
 _commit='8da4697cc3c3e20a0698f9a3eb72a298c882e10e'
-arch=('any')
-depends=('garuda-common-settings')
+arch=(any)
+depends=(garuda-common-settings)
 url="https://gitlab.com/garuda-linux/themes-and-settings/settings/$pkgname"
-license=('GPL')
-makedepends=('git')
+license=(GPL)
+makedepends=(git)
 source=("https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-i3-settings/-/archive/${_commit}/garuda-i3-settings-${_commit}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=(SKIP)
 install=garuda-i3-settings.install
-provides=('garuda-desktop-settings')
-conflicts=('garuda-desktop-settings')
+provides=(garuda-desktop-settings)
+conflicts=(garuda-desktop-settings)
 
 package() {
   install -d "$pkgdir"/etc

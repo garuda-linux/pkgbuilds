@@ -6,11 +6,20 @@ pkgver="7.3.8"
 pkgrel=2
 _fullver="${pkgver}-${pkgrel}"
 pkgdesc='Linux EEVDF + LTO + AutoFDO + Propeller Cachy Sauce Kernel by CachyOS with other patches and improvements.'
-arch=('x86_64')
+arch=(x86_64)
 url="https://gitlab.com/garuda-linux/applications/linux-garuda"
-license=('GPL-2.0-only')
-options=('!strip' '!debug' '!lto')
-makedepends=('curl' 'jq' 'zstd' 'tar')
+license=(GPL-2.0-only)
+options=(
+  '!strip'
+  '!debug'
+  '!lto'
+)
+makedepends=(
+  curl
+  jq
+  zstd
+  tar
+)
 
 _release_url="https://gitlab.com/api/v4/projects/garuda-linux%2Fapplications%2Flinux-garuda/releases"
 
@@ -45,12 +54,26 @@ prepare() {
 
 _package() {
   pkgdesc="The $pkgdesc kernel and modules"
-  depends=('coreutils' 'kmod' 'initramfs')
-  optdepends=('wireless-regdb: to set the correct wireless channels of your country'
+  depends=(
+    coreutils
+    kmod
+    initramfs
+  )
+  optdepends=(
+    'wireless-regdb: to set the correct wireless channels of your country'
     'linux-firmware: firmware images needed for some devices'
     'modprobed-db: Keeps track of EVERY kernel module that has ever been probed - useful for those of us who make localmodconfig'
-    'scx-scheds: to use sched-ext schedulers')
-  provides=(VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE KSMBD-MODULE V4L2LOOPBACK-MODULE NTSYNC-MODULE VHBA-MODULE ADIOS-MODULE)
+    'scx-scheds: to use sched-ext schedulers'
+  )
+  provides=(
+    VIRTUALBOX-GUEST-MODULES
+    WIREGUARD-MODULE
+    KSMBD-MODULE
+    V4L2LOOPBACK-MODULE
+    NTSYNC-MODULE
+    VHBA-MODULE
+    ADIOS-MODULE
+  )
   provides+=(linux-garuda-lto=$_fullver)
   replaces=(linux-garuda-lto)
 
@@ -62,7 +85,8 @@ _package() {
 
 _package-headers() {
   pkgdesc="Headers and scripts for building modules for the $pkgdesc kernel"
-  depends=(binutils
+  depends=(
+    binutils
     glibc
     libelf
     libgcc
@@ -74,7 +98,8 @@ _package-headers() {
     "${pkgbase}"
     clang
     llvm
-    lld)
+    lld
+  )
   provides=(LINUX-HEADERS)
   provides+=(linux-garuda-lto-headers=$_fullver)
   replaces=(linux-garuda-lto-headers)
@@ -85,7 +110,10 @@ _package-headers() {
   find "${pkgdir}" -maxdepth 1 -name ".*" ! -name "." -delete
 }
 
-pkgname=("${pkgbase}" "${pkgbase}-headers")
+pkgname=(
+  "${pkgbase}"
+  "${pkgbase}-headers"
+)
 for _p in "${pkgname[@]}"; do
   eval "package_$_p() {
     $(declare -f "_package${_p#"$pkgbase"}")

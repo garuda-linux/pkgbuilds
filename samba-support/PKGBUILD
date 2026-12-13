@@ -4,18 +4,20 @@
 pkgname=samba-support
 pkgver=1
 pkgrel=7
-arch=('any')
+arch=(any)
 url="https://wiki.archlinux.org/index.php/samba"
-license=('GPL')
+license=(GPL)
 pkgdesc="Meta-package and configuration for Samba support"
-depends=("avahi"
-  "nss-mdns"
-  "python-pysmbc"
-  "samba")
+depends=(
+  avahi
+  nss-mdns
+  python-pysmbc
+  samba
+)
 optdepends=('system-config-samba: The Samba configuration tool by Red Hat')
-source=('smb.conf')
-backup=('etc/samba/smb.conf')
-sha256sums=('71650cd3f99b655cbebb7fc064ee7b112c556d3964da3cd4f02ecf2f6f1b3aef')
+source=(smb.conf)
+backup=(etc/samba/smb.conf)
+sha256sums=(71650cd3f99b655cbebb7fc064ee7b112c556d3964da3cd4f02ecf2f6f1b3aef)
 install="$pkgname".install
 
 package() {

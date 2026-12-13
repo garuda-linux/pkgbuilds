@@ -5,36 +5,45 @@ pkgname=garuda-common-settings
 pkgver=2.14.1
 pkgrel=1
 _commit='fe57834ca611505ac005647ff4da1bc5ff050ed5'
-arch=('any')
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/settings/$pkgname"
-license=('GPL')
+license=(GPL)
 source=("https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-common-settings/-/archive/${_commit}/garuda-common-settings-${_commit}.tar.gz")
-sha256sums=('44484a76c3f78c86bbf65a1041350201a2e991105a5ba3c929b8b8658ecc240d')
+sha256sums=(44484a76c3f78c86bbf65a1041350201a2e991105a5ba3c929b8b8658ecc240d)
 pkgdesc='Garuda Linux common settings'
-optdepends=('garuda-browser-settings: Garuda Linux Browser settings'
+optdepends=(
+  'garuda-browser-settings: Garuda Linux Browser settings'
   'performance-tweaks: Tuning for best performance'
   'powersave-tweaks: Tuning for lower power usage'
-  'pacutils: Required for garuda-inxi funstuff')
-makedepends=('polkit')
-conflicts=('systemd-swap' 'ipw2100-fw' 'ipw2200-fw' 'firedragon-extension-xdm-browser-monitor')
+  'pacutils: Required for garuda-inxi funstuff'
+)
+makedepends=(polkit)
+conflicts=(
+  systemd-swap
+  ipw2100-fw
+  ipw2200-fw
+  firedragon-extension-xdm-browser-monitor
+)
 backup=(etc/sudoers.d/{editor,insults,pwfeedback})
 install=$pkgname.install
 
 package() {
-  depends=('btrfsmaintenance'
-    'garuda-bash-config'
-    'garuda-config-agent'
-    'garuda-hardware-tool'
-    'garuda-health'
-    'garuda-hooks'
-    'garuda-icons'
-    'garuda-migrations'
-    'garuda-update'
-    'garuda-wallpapers'
-    'zram-generator'
-    'systemd-oomd-defaults'
-    'noto-color-emoji-fontconfig'
-    'privatebin-cli')
+  depends=(
+    btrfsmaintenance
+    garuda-bash-config
+    garuda-config-agent
+    garuda-hardware-tool
+    garuda-health
+    garuda-hooks
+    garuda-icons
+    garuda-migrations
+    garuda-update
+    garuda-wallpapers
+    zram-generator
+    systemd-oomd-defaults
+    noto-color-emoji-fontconfig
+    privatebin-cli
+  )
 
   install -d "$pkgdir"/etc
   cp -rf "$srcdir"/$pkgname-$_commit/etc "$pkgdir"

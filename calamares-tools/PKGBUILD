@@ -4,13 +4,13 @@
 pkgname=calamares-tools
 pkgver=0.1.0
 pkgrel=1
-arch=('any')
+arch=(any)
 pkgdesc='Development tools for Calamares'
-license=('GPL')
+license=(GPL)
 url='https://gitlab.manjaro.org/applications/calamares-tools'
-makedepends=('git')
+makedepends=(git)
 source=("git+$url.git")
-sha256sums=('SKIP')
+sha256sums=(SKIP)
 
 pkgver() {
   cd "${srcdir}/${pkgname}" || exit

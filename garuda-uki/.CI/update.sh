@@ -19,7 +19,7 @@ sum_eac="$(sum garuda-linux-garuda-eac.efi)"
 echo "garuda-uki: $current -> $latest"
 sed -i -e "s/^_kver=.*/_kver=$latest/" -e 's/^pkgrel=.*/pkgrel=1/' PKGBUILD
 awk -v a="$sum_generic" -v b="$sum_eac" '
-  /^sha256sums=\(/ { print "sha256sums=('\''" a "'\''"; print "  '\''" b "'\'')"; skip = 1; next }
+  /^sha256sums=\(/ { print "sha256sums=("; print "  " a; print "  " b; print ")"; skip = 1; next }
   skip { if (/\)/) skip = 0; next }
   1
 ' PKGBUILD >PKGBUILD.new

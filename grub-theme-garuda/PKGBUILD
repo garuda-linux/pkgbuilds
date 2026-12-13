@@ -6,33 +6,37 @@
 # Contributor: Matti Hyttinen <matti@manjaro.org>
 
 pkgbase=grub-theme-garuda
-pkgname=('grub-theme-garuda-live-common' 'grub-theme-garuda-live' 'grub-theme-garuda')
+pkgname=(
+  grub-theme-garuda-live-common
+  grub-theme-garuda-live
+  grub-theme-garuda
+)
 pkgver=1.0.1
 pkgrel=1
 _commit='e7b235acb00ad03cf662550357fbefe458cd00bf'
 pkgdesc='Garuda Linux GRUB theme'
-arch=('any')
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/grub-theme-garuda"
-license=('GPL')
+license=(GPL)
 
 source=("https://gitlab.com/garuda-linux/themes-and-settings/artwork/grub-theme-garuda/-/archive/${_commit}/grub-theme-garuda-${_commit}.tar.gz")
-sha256sums=('4b0edc90a1403b63dbdee31036b5a005fc8255bedf26cc26306b6038a741b8a4')
+sha256sums=(4b0edc90a1403b63dbdee31036b5a005fc8255bedf26cc26306b6038a741b8a4)
 
 package_grub-theme-garuda-live-common() {
-  depends=('grub')
+  depends=(grub)
 
   cd grub-theme-garuda-$_commit || exit
   make PREFIX=/usr DESTDIR="${pkgdir}" install_common
 }
 package_grub-theme-garuda-live() {
-  depends=('grub-theme-garuda-live-common')
+  depends=(grub-theme-garuda-live-common)
 
   cd grub-theme-garuda-$_commit || exit
   make PREFIX=/usr DESTDIR="${pkgdir}" install_garuda
 }
 
 package_grub-theme-garuda() {
-  depends=('grub')
+  depends=(grub)
   install=garuda-theme.install
 
   cd grub-theme-garuda-$_commit/garuda-live || exit

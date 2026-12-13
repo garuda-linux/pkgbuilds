@@ -4,13 +4,17 @@ pkgname=garuda-health
 pkgdesc="The Garuda Linux health checker command"
 pkgver=1.13.0
 pkgrel=1
-arch=('any')
-license=('GPL-3.0-or-later')
-source=("garuda-health")
-sha512sums=('1d59abdaaabdd90f7fcf4e1540cb5ddf59cc72a6b4ccb1fc4684397b5f4b4d2b8c84e5a2ed49145a8339d55bfc562a3ac999350e06e672d4181d21463e690264')
+arch=(any)
+license=(GPL-3.0-or-later)
+source=(garuda-health)
+sha512sums=(1d59abdaaabdd90f7fcf4e1540cb5ddf59cc72a6b4ccb1fc4684397b5f4b4d2b8c84e5a2ed49145a8339d55bfc562a3ac999350e06e672d4181d21463e690264)
 
 package() {
-  depends=('garuda-update' 'pacman' 'python')
+  depends=(
+    garuda-update
+    pacman
+    python
+  )
   optdepends=('smartmontools: for SMART disk health checks')
 
   install -Dm755 garuda-health "$pkgdir"/usr/bin/garuda-health

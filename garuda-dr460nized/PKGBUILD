@@ -5,18 +5,30 @@ pkgname=garuda-dr460nized
 pkgver=5.0.4
 pkgrel=1
 _commit='03c6289f94d335655ece38eea410da4855fe6660'
-arch=('any')
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/settings/$pkgname"
-license=('GPL')
-source=("https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-dr460nized/-/archive/${_commit}/garuda-dr460nized-${_commit}.tar.gz"
-  "dr460nized-patch.hook")
-sha256sums=('f142061b8138bc9ee07001c346b299b82e059cc7bc838701f28a7c2b15a3b0a2'
-            '4121188ba1198f415f151a293a808c507c53128daa4165eb628e4b0e794a0c5f')
+license=(GPL)
+source=(
+  "https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-dr460nized/-/archive/${_commit}/garuda-dr460nized-${_commit}.tar.gz"
+  dr460nized-patch.hook
+)
+sha256sums=(
+  f142061b8138bc9ee07001c346b299b82e059cc7bc838701f28a7c2b15a3b0a2
+  4121188ba1198f415f151a293a808c507c53128daa4165eb628e4b0e794a0c5f
+)
 pkgdesc='Dr460nized settings'
 install=$pkgname.install
-provides=('garuda-desktop-settings')
-conflicts=('garuda-desktop-settings' 'plasma5-applets-window-appmenu' 'plasma5-applets-window-buttons' 'plasma5-applets-window-title' 'plasma5-applets-betterinlineclock-git' 'plasma5-wallpapers-blurredwallpaper' 'kwin-effects-forceblur')
-replaces=('garuda-dr460nized-next')
+provides=(garuda-desktop-settings)
+conflicts=(
+  garuda-desktop-settings
+  plasma5-applets-window-appmenu
+  plasma5-applets-window-buttons
+  plasma5-applets-window-title
+  plasma5-applets-betterinlineclock-git
+  plasma5-wallpapers-blurredwallpaper
+  kwin-effects-forceblur
+)
+replaces=(garuda-dr460nized-next)
 
 package() {
   install -d "$pkgdir"/etc
@@ -27,20 +39,22 @@ package() {
   install -d "$pkgdir"/usr/share/libalpm/hooks
   install -Dm644 dr460nized-patch.hook "$pkgdir"/usr/share/libalpm/hooks/80-dr460nized-patch.hook
 
-  depends=('beautyline'
-    'garuda-common-settings'
-    'garuda-fish-config'
-    'garuda-icons'
-    'garuda-wallpapers'
-    'kvantum'
-    'plasma-applet-window-buttons'
-    'plasma-login-manager'
-    'plasma-systemmonitor'
-    'plasma5-themes-sweet-full-git'
-    'plasma6-applets-window-title'
-    'plasma6-applets-panel-colorizer'
-    'plasma6-wallpapers-blurredwallpaper'
-    'ttf-fira-sans'
-    'ttf-firacode-nerd'
-    'xdg-desktop-portal-gtk') # fixes Wayland GTK theming
+  depends=(
+    beautyline
+    garuda-common-settings
+    garuda-fish-config
+    garuda-icons
+    garuda-wallpapers
+    kvantum
+    plasma-applet-window-buttons
+    plasma-login-manager
+    plasma-systemmonitor
+    plasma5-themes-sweet-full-git
+    plasma6-applets-window-title
+    plasma6-applets-panel-colorizer
+    plasma6-wallpapers-blurredwallpaper
+    ttf-fira-sans
+    ttf-firacode-nerd
+    xdg-desktop-portal-gtk
+  ) # fixes Wayland GTK theming
 }

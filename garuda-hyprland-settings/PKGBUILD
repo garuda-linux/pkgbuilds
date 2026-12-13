@@ -6,12 +6,12 @@ pkgname=garuda-hyprland-settings
 pkgver=0.5.117
 pkgrel=1
 _commit='07a638644b2f1b100bc7f4a69167ae42b6e10f66'
-arch=('any')
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/settings/$pkgname"
-license=('GPL')
-makedepends=('coreutils')
+license=(GPL)
+makedepends=(coreutils)
 source=("https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-hyprland-settings/-/archive/${_commit}/garuda-hyprland-settings-${_commit}.tar.gz")
-sha256sums=('9c1497c830b2d21ac8482d6eebdd18dd9838a5a7769ea6335f42dbacdcc50737')
+sha256sums=(9c1497c830b2d21ac8482d6eebdd18dd9838a5a7769ea6335f42dbacdcc50737)
 pkgdesc='Garuda Linux Hyprland settings'
 conflicts=(garuda-desktop-settings)
 provides=(garuda-desktop-settings)
@@ -23,16 +23,18 @@ package() {
   install -d "$pkgdir"/usr
   cp -rf "$srcdir"/$pkgname-$_commit/usr "$pkgdir"
 
-  depends=('beautyline'
-    'garuda-common-settings'
-    'sddm-theme-sweet-git'
-    'waybar'
-    'hyprland'
-    'hyprlang2lua'
-    'kvantum-qt5'
-    'kvantum'
-    'ttf-fira-code'
-    'ttf-firacode-nerd'
-    'qt5ct'
-    'plasma5-themes-sweet-full-git')
+  depends=(
+    beautyline
+    garuda-common-settings
+    sddm-theme-sweet-git
+    waybar
+    hyprland
+    hyprlang2lua
+    kvantum-qt5
+    kvantum
+    ttf-fira-code
+    ttf-firacode-nerd
+    qt5ct
+    plasma5-themes-sweet-full-git
+  )
 }

@@ -7,13 +7,16 @@ pkgname=nvidia-open-zen
 pkgver=515.43.04.1+5.17.8.zen1.1
 pkgrel=1
 pkgdesc="NVIDIA drivers for linux"
-arch=('x86_64')
+arch=(x86_64)
 url="https://www.nvidia.com/"
-makedepends=('linux-zen-headers' "nvidia-open-dkms")
-provides=('NVIDIA-MODULE')
-license=('custom')
+makedepends=(
+  linux-zen-headers
+  nvidia-open-dkms
+)
+provides=(NVIDIA-MODULE)
+license=(custom)
 options=('!strip')
-replaces=("nvidia-zen")
+replaces=(nvidia-zen)
 
 pkgver() {
   pacman -Rddp --print-format %v nvidia-open-dkms linux-zen-headers | head -c -1 | sed -z 's/\n/+/g;s/-/./g'
@@ -29,7 +32,11 @@ build() {
 package() {
   _kernver="$(< /usr/src/linux-zen/version)"
   _nvidiaver="$(pacman -Rddp --print-format %v nvidia-open-dkms)"
-  depends=("linux-zen=$(pacman -Rddp --print-format %v linux-zen-headers)" "nvidia-utils=${_nvidiaver}" 'libglvnd')
+  depends=(
+    "linux-zen=$(pacman -Rddp --print-format %v linux-zen-headers)"
+    "nvidia-utils=${_nvidiaver}"
+    libglvnd
+  )
 
   install -Dt "${pkgdir}/usr/lib/modules/${_kernver}/extramodules" -m644 nvidia/"${_nvidiaver%-*}"/"${_kernver}"/"${CARCH}"/module/*
 

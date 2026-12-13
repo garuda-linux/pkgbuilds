@@ -5,13 +5,13 @@ pkgver=1.0.0
 pkgrel=1
 _commit='af472c2c94ffd42ef64089f04afe2581112e86a7'
 pkgdesc="Garuda's wallpaper collection, 2021 edition"
-arch=('any')
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/artwork/garuda-wallpapers-2021"
-license=('GPLv3')
+license=(GPLv3)
 
 depends=()
 source=("https://gitlab.com/garuda-linux/themes-and-settings/artwork/garuda-wallpapers-2021/-/archive/${_commit}/garuda-wallpapers-2021-${_commit}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=(SKIP)
 
 package() {
   cd "${pkgname}-$_commit" || exit

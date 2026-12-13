@@ -5,7 +5,10 @@ pkgver=6.3.0.r137.g622a020
 pkgrel=1
 _pkgname=garuda-toolbox
 pkgdesc="Maintain and configure Garuda Linux and other Arch based systems"
-arch=(x86_64 aarch64)
+arch=(
+  x86_64
+  aarch64
+)
 url="https://gitlab.com/garuda-linux/applications/toolbox"
 license=(GPL-3.0-or-later)
 depends=(
@@ -72,12 +75,18 @@ optdepends=(
 )
 provides=("$_pkgname")
 conflicts=("$_pkgname")
-replaces=('garuda-rani-git')
+replaces=(garuda-rani-git)
 options=(!lto)
 source=("toolbox::git+$url.git#branch=rust-rewrite")
-sha256sums=('SKIP')
+sha256sums=(SKIP)
 
-_app_crates=(--workspace --exclude toolbox-lint --exclude toolbox-xtask)
+_app_crates=(
+  --workspace
+  --exclude
+  toolbox-lint
+  --exclude
+  toolbox-xtask
+)
 
 pkgver() {
   cd toolbox

@@ -8,13 +8,27 @@ pkgdesc='Support package for enabling Snapper with snap-pac and grub-btrfs'
 arch=(any)
 url='https://gitlab.com/garuda-linux/packages/stable-pkgbuilds/snapper-support'
 license=(GPL3)
-depends=(snapper snap-pac grub-btrfs)
+depends=(
+  snapper
+  snap-pac
+  grub-btrfs
+)
 makedepends=(git)
-conflicts=(timeshift-support timeshift timeshift-autosnap)
-source=('snapper-template-garuda' 'grub-btrfs-snapper.path' 'grub-btrfs-snapper.service')
-sha256sums=('36e573d6965ad3fe74e81507a962c31ed0b6414d4eec990025903ca897d8bee2'
-  '2df923558cda373f7c36daa86b458d2bf0918a70bdd4c3d14d7505e7f9193d91'
-  'ab8131cdb777e8f8c1cbf49b14c2c452788529c666e9f9aa523a52fcc576d1e0')
+conflicts=(
+  timeshift-support
+  timeshift
+  timeshift-autosnap
+)
+source=(
+  snapper-template-garuda
+  grub-btrfs-snapper.path
+  grub-btrfs-snapper.service
+)
+sha256sums=(
+  36e573d6965ad3fe74e81507a962c31ed0b6414d4eec990025903ca897d8bee2
+  2df923558cda373f7c36daa86b458d2bf0918a70bdd4c3d14d7505e7f9193d91
+  ab8131cdb777e8f8c1cbf49b14c2c452788529c666e9f9aa523a52fcc576d1e0
+)
 install="$pkgname".install
 
 package() {

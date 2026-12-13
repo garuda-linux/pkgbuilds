@@ -4,17 +4,19 @@
 pkgname=gstreamer-meta
 pkgver=1
 pkgrel=5
-arch=('any')
+arch=(any)
 url="https://wiki.archlinux.org/index.php/GStreamer"
-license=('GPL')
+license=(GPL)
 pkgdesc="Meta-package for GStreamer support"
 
 package() {
-  depends=("gst-libav"
-    "gst-plugins-bad"
-    "gst-plugins-base"
-    "gst-plugins-good"
-    "gst-plugins-ugly"
-    "gst-plugins-espeak"
-    "gst-plugin-va")
+  depends=(
+    gst-libav
+    gst-plugins-bad
+    gst-plugins-base
+    gst-plugins-good
+    gst-plugins-ugly
+    gst-plugins-espeak
+    gst-plugin-va
+  )
 }

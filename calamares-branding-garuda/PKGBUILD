@@ -5,11 +5,11 @@ pkgdesc="Garuda branding for the Calamares installer"
 pkgver=1.1.0
 pkgrel=1
 _commit='e4d5660a7764c6e1d87d4537709826d651885843'
-arch=("any")
+arch=(any)
 url="https://gitlab.com/garuda-linux/themes-and-settings/artwork/$pkgname"
-license=("GPL")
+license=(GPL)
 source=("https://gitlab.com/garuda-linux/themes-and-settings/artwork/calamares-branding-garuda/-/archive/${_commit}/calamares-branding-garuda-${_commit}.tar.gz")
-sha256sums=('8f6b20da687acd1045d693a16ed5a9b2f77121b7d8c7151ba8aa52f6dab85550')
+sha256sums=(8f6b20da687acd1045d693a16ed5a9b2f77121b7d8c7151ba8aa52f6dab85550)
 
 package() {
 

@@ -4,21 +4,23 @@
 pkgname=asian-fonts
 pkgver=3
 pkgrel=1
-arch=("any")
+arch=(any)
 url="https://wiki.archlinux.org/index.php/Fonts"
-license=("GPL")
+license=(GPL)
 pkgdesc="Meta-package containing common asian fonts"
 source=(90-bengali.conf)
-sha256sums=('298b598553e88e1d905748a19ed2ecc00dd6845a8e7213c87d84dcfca57ddee6')
-depends=("fonts-tlwg"
-  "lohit-fonts"
-  "opendesktop-fonts"
-  "otf-ipafont"
-  "ttf-baekmuk"
-  "ttf-hannom"
-  "ttf-indic-otf"
-  "ttf-khmer"
-  "ttf-tibetan-machine")
+sha256sums=(298b598553e88e1d905748a19ed2ecc00dd6845a8e7213c87d84dcfca57ddee6)
+depends=(
+  fonts-tlwg
+  lohit-fonts
+  opendesktop-fonts
+  otf-ipafont
+  ttf-baekmuk
+  ttf-hannom
+  ttf-indic-otf
+  ttf-khmer
+  ttf-tibetan-machine
+)
 
 package() {
   mkdir -p "$pkgdir"/etc/fonts/conf.d
