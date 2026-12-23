@@ -1,0 +1,10 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/systemd-boot-garuda-signed/systemd-bootx64.efi.signed
+
+[Action]
+Description = Installing systemd-boot signed by Garuda Linux...
+When = PostTransaction
+Exec = /usr/bin/garuda-secureboot-sdboot --update-systemd-boot

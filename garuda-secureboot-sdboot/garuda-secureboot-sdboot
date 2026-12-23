@@ -21,9 +21,13 @@ DB_KEY = SBCTL_KEYS / "db" / "db.key"
 DB_CERT = SBCTL_KEYS / "db" / "db.pem"
 CUSTOM_DB = SBCTL_KEYS / "custom" / "db"
 PK_VARIABLE = Path("/sys/firmware/efi/efivars/PK-8be4df61-93ca-11d2-aa0d-00e098032b8c")
+DB_VARIABLE = Path("/sys/firmware/efi/efivars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f")
 
 # Only signed image-builder builds ship it, see lib/secureboot.sh there
 GARUDA_CA = Path("/usr/share/garuda/secureboot/garuda-secureboot.crt")
+SIGNED_PACKAGE = Path("/usr/lib/systemd-boot-garuda-signed")
+SHIPPED_CA = SIGNED_PACKAGE / "garuda-secureboot.crt"
+GARUDA_SYSTEMD_BOOT = SIGNED_PACKAGE / "systemd-bootx64.efi.signed"
 GARUDA_CA_DER = CUSTOM_DB / "garuda-secureboot.der"
 
 UKI_CONF = Path("/etc/kernel/uki.conf")
@@ -125,11 +129,36 @@ def remove_uki_conf() -> None:
     UKI_CONF.write_text("".join(kept))
 
 
+def garuda_ca() -> Path:
+    return GARUDA_CA if GARUDA_CA.exists() else SHIPPED_CA
+
+
 def signed_by_garuda(path: str) -> bool:
-    return (
-        GARUDA_CA.exists()
-        and run(["sbverify", "--cert", str(GARUDA_CA), path]).returncode == 0
+    return run(["sbverify", "--cert", str(garuda_ca()), path]).returncode == 0
+
+
+def write_ca_der() -> None:
+    CUSTOM_DB.mkdir(parents=True, exist_ok=True)
+    run_visible(
+        [
+            "openssl",
+            "x509",
+            "-in",
+            str(garuda_ca()),
+            "-outform",
+            "DER",
+            "-out",
+            str(GARUDA_CA_DER),
+        ],
+        f"Converting {garuda_ca()} failed.",
     )
+
+
+def ca_enrolled() -> bool:
+    try:
+        return GARUDA_CA_DER.read_bytes() in DB_VARIABLE.read_bytes()
+    except OSError:
+        return False
 
 
 def unsigned_esp_files(esp: Path) -> list[str]:
@@ -167,25 +196,28 @@ def rebuild_ukis() -> None:
         )
 
 
-def sign_systemd_boot() -> None:
-    print(color("INFO", ":: Signing systemd-boot..."))
+def install_systemd_boot() -> None:
+    print(color("INFO", ":: Installing systemd-boot signed by Garuda Linux..."))
+    # sbctl of 0.0.2 signed it, and its pacman hook would sign over the Garuda signature
+    run(["sbctl", "remove-file", str(SYSTEMD_BOOT)])
     run_visible(
-        [
-            "sbctl",
-            "sign",
-            "--save",
-            "--output",
-            str(SYSTEMD_BOOT_SIGNED),
-            str(SYSTEMD_BOOT),
-        ],
-        f"Signing {SYSTEMD_BOOT} failed.",
+        ["install", "-m644", str(GARUDA_SYSTEMD_BOOT), str(SYSTEMD_BOOT_SIGNED)],
+        f"Copying {GARUDA_SYSTEMD_BOOT} failed.",
     )
-    # Copies the signed build from the package over the ESP copies, instead of
-    # signing whatever is on the ESP
+    # Unlike bootctl update, this also replaces an ESP copy of the same version
     run_visible(
         ["bootctl", "install", "--no-variables", "--graceful"],
         "Installing the signed systemd-boot failed.",
     )
+
+
+def update_systemd_boot() -> None:
+    if not uki_conf_signing():
+        return
+    # Without the Garuda CA in db the firmware refuses the Garuda signature
+    write_ca_der()
+    if ca_enrolled():
+        install_systemd_boot()
 
 
 def sign_other_files(esp: Path) -> None:
@@ -271,26 +303,31 @@ def our_keys_enrolled(status: dict) -> bool:
 
 
 def enroll_keys() -> None:
-    enroll = ["sbctl", "enroll-keys", "--microsoft", "--ignore-immutable"]
-    if GARUDA_CA.exists():
-        CUSTOM_DB.mkdir(parents=True, exist_ok=True)
-        run_visible(
-            [
-                "openssl",
-                "x509",
-                "-in",
-                str(GARUDA_CA),
-                "-outform",
-                "DER",
-                "-out",
-                str(GARUDA_CA_DER),
-            ],
-            f"Converting {GARUDA_CA} failed.",
-        )
-        enroll.append("--custom")
-
+    write_ca_der()
     print(color("INFO", ":: Enrolling the keys into the firmware..."))
-    run_visible(enroll, "Enrolling the keys failed. The firmware keys are unchanged.")
+    run_visible(
+        ["sbctl", "enroll-keys", "--microsoft", "--custom", "--ignore-immutable"],
+        "Enrolling the keys failed. The firmware keys are unchanged.",
+    )
+
+
+def enroll_ca() -> None:
+    write_ca_der()
+    if ca_enrolled():
+        return
+    print(color("INFO", ":: Adding the Garuda Linux certificate to the firmware..."))
+    run_visible(
+        [
+            "sbctl",
+            "enroll-keys",
+            "--append",
+            "--partial",
+            "db",
+            "--custom",
+            "--ignore-immutable",
+        ],
+        "Adding the Garuda Linux certificate failed. The firmware keys are unchanged.",
+    )
 
 
 def enable_secure_boot(yes: bool) -> None:
@@ -320,13 +357,11 @@ def enable_secure_boot(yes: bool) -> None:
     print(
         "  - enroll them together with Microsoft's keys, so Windows and the firmware of add-in cards keep working"
     )
-    if GARUDA_CA.exists():
-        print(
-            "  - enroll the Garuda Linux certificate, so signed Garuda boot media and UKIs boot as well"
-        )
     print(
-        f"  - sign every UKI that is built from now on through {UKI_CONF}, and systemd-boot on {esp}"
+        "  - enroll the Garuda Linux certificate, so systemd-boot, signed Garuda boot media and UKIs start"
     )
+    print(f"  - sign every UKI that is built from now on through {UKI_CONF}")
+    print(f"  - install systemd-boot signed by Garuda Linux on {esp}")
     warn_unencrypted_keys()
     if not yes and not ask_consent("Continue?"):
         sys.exit(0)
@@ -337,12 +372,17 @@ def enable_secure_boot(yes: bool) -> None:
 
     if enrolled:
         print(color("INFO", ":: The keys of this machine are enrolled already."))
+        enroll_ca()
     else:
         enroll_keys()
+    if not ca_enrolled():
+        die(
+            "The Garuda Linux certificate is not in the firmware db, so systemd-boot would not start."
+        )
 
     write_uki_conf()
     rebuild_ukis()
-    sign_systemd_boot()
+    install_systemd_boot()
     sign_other_files(esp)
 
     left = unsigned_esp_files(esp)
@@ -441,6 +481,11 @@ def main() -> None:
         action="store_true",
         help="Stop signing new UKIs. Secure Boot must be off.",
     )
+    group.add_argument(
+        "--update-systemd-boot",
+        action="store_true",
+        help="Install systemd-boot signed by Garuda Linux if the firmware trusts the Garuda Linux certificate. Run by a pacman hook.",
+    )
     parser.add_argument(
         "--yes",
         action="store_true",
@@ -460,6 +505,8 @@ def main() -> None:
         enable_secure_boot(args.yes)
     elif args.uninstall:
         disable_secure_boot()
+    elif args.update_systemd_boot:
+        update_systemd_boot()
     else:
         show_status()
 
