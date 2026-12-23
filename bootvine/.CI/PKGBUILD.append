@@ -1,9 +1,67 @@
 # Arch is behind upstream. Since 0.1.5 bootvine needs neither libdbus nor libsystemd, and fontconfig is opened with dlopen
-if [[ "$(vercmp 0.4.0 "$pkgver")" -gt 0 ]]; then
-  pkgver=0.4.0
+if [[ "$(vercmp 0.5.0 "$pkgver")" -gt 0 ]]; then
+  pkgver=0.5.0
   source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-  sha256sums=('9f213fd030af1a89c953338f836d6f045de01c217fdbd79759ee5574af93dca1')
+  sha256sums=('15bb6d800b3c295dd50cb488933a0a030edbe7e42aaab1a1a87fc9782eeb7763')
   depends=('gcc-libs')
   makedepends=('cargo')
   optdepends=('fontconfig: check the Nerd Font glyphs of the terminal font under kmscon')
+
+  # bootvine quit when systemd took over a second to re-execute at switch-root
+  prepare() {
+    cd "$pkgname"
+    patch -Np1 <<'PATCH'
+--- a/bootvine-systemd/src/boot_feed.rs
++++ b/bootvine-systemd/src/boot_feed.rs
+@@ -210,6 +210,13 @@
+                         connected_inputs(changes)
+                     }
+                     Err(LinkFailure::Disconnected) => self.lose_connection(),
++                    // PID 1 answers nothing between the end of its event loop and its re-execution
++                    Err(LinkFailure::CallTimedOut)
++                        if matches!(self.tracker.root_switch, RootSwitch::Queued(_)) =>
++                    {
++                        connection.wait_until_closed().await;
++                        self.lose_connection()
++                    }
+                     Err(error) => {
+                         self.link = Link::Finished;
+                         vec![Err(error.into())]
+@@ -320,11 +327,17 @@
+         match connection.take_signals()? {
+             SignalBatch::Open(signals) => {
+                 self.arm_root_switch(queued_units(&signals))?;
+-                let mut changes = self
++                let collected = self
+                     .collect_changes(connection, signals, async |tracker, connection, signal| {
+                         tracker.changes_for(connection, signal).await
+                     })
+-                    .await?;
++                    .await;
++                if let Err(LinkFailure::Disconnected | LinkFailure::CallTimedOut) = &collected {
++                    let (SignalBatch::Open(unread) | SignalBatch::Closed(unread)) =
++                        connection.take_signals()?;
++                    self.arm_root_switch(queued_units(&unread))?;
++                }
++                let mut changes = collected?;
+                 changes.extend(finished_reads);
+                 Ok(changes)
+             }
+--- a/bootvine-systemd/src/systemd_bus.rs
++++ b/bootvine-systemd/src/systemd_bus.rs
+@@ -427,6 +427,11 @@
+         Ok(())
+     }
+ 
++    pub(crate) async fn wait_until_closed(&mut self) {
++        while self.signal_stream.next().await.is_some() {}
++        self.signal_stream_state = SignalStreamState::Ended;
++    }
++
+     pub(crate) fn take_signals(&mut self) -> Result<SignalBatch, LinkFailure> {
+         let mut stream_state = self.signal_stream_state;
+         let arrivals: Vec<SignalArrival> = iter::from_fn(|| match stream_state {
+PATCH
+    cargo fetch --locked --target "$(rustc --print host-tuple)"
+  }
 fi
