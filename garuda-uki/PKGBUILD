@@ -1,9 +1,9 @@
 # Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
 
 pkgname=garuda-uki
-_kver=7.3.8-2
+_kver=7.4.0-1
 pkgver=${_kver/-/.}
-pkgrel=3
+pkgrel=1
 pkgdesc='Signed generic UKIs of linux-garuda for the rescue and Easy Anti-Cheat entries of systemd-boot'
 arch=(any)
 url='https://gitlab.com/garuda-linux/tools/image-builder'
@@ -21,8 +21,8 @@ source=(
   "garuda-linux-garuda-eac-$_kver.efi::$_registry/garuda-linux-garuda-eac.efi"
 )
 sha256sums=(
-  6e0c3c97deff6d02516114f4bdb0beec6aa2d339d7e2e6a16dd7d5a4589ed529
-  89a2aa40c9c28d5001168e72a3b0fb4cfab470b26a4fab00c95db20ea837c64f
+  0afaa6861c6d667f0d698ff755de44203e757d98b6915ca8fc535df581c708d3
+  950ae4a697c51f5230021447da6e398c7bc9b5175f2bf260796a94627a05f8a7
 )
 
 package() {
