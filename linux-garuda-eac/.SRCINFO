@@ -1,0 +1,23 @@
+pkgbase = linux-garuda-eac
+	pkgdesc = Linux EEVDF + LTO Cachy Sauce Kernel by CachyOS configured for Easy Anti-Cheat Linux v2
+	pkgver = 7.4.0
+	pkgrel = 1
+	url = https://gitlab.com/garuda-linux/applications/linux-garuda
+	arch = x86_64
+	license = GPL-2.0-only
+	makedepends = curl
+	makedepends = jq
+	makedepends = libarchive
+	options = !strip
+	options = !debug
+	options = !lto
+
+pkgname = linux-garuda-eac
+
+pkgname = linux-garuda-eac-zfs
+
+pkgname = linux-garuda-eac-nvidia-open
+
+pkgname = linux-garuda-eac-nvidia-580xx
+
+pkgname = linux-garuda-eac-r8125

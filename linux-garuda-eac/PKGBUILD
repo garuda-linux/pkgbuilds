@@ -1,0 +1,72 @@
+# Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
+# Contributor: CachyOS maintainers
+
+# Metadata comes from .PKGINFO, as the module packages pin the NVIDIA version of the build
+pkgbase="linux-garuda-eac"
+pkgver="7.4.0"
+pkgrel=1
+_fullver="${pkgver}-${pkgrel}"
+pkgdesc='Linux EEVDF + LTO Cachy Sauce Kernel by CachyOS configured for Easy Anti-Cheat Linux v2'
+arch=(x86_64)
+url="https://gitlab.com/garuda-linux/applications/linux-garuda"
+license=(GPL-2.0-only)
+options=(
+  '!strip'
+  '!debug'
+  '!lto'
+)
+makedepends=(
+  curl
+  jq
+  libarchive
+)
+pkgname=(
+  "${pkgbase}"
+  "${pkgbase}-zfs"
+  "${pkgbase}-nvidia-open"
+  "${pkgbase}-nvidia-580xx"
+  "${pkgbase}-r8125"
+)
+
+_release_url="https://gitlab.com/api/v4/projects/garuda-linux%2Fapplications%2Flinux-garuda/releases/${_fullver}"
+
+prepare() {
+  local release name url
+  release="$(curl -fsS "$_release_url")" || {
+    echo "ERROR: Release ${_fullver} not found"
+    exit 1
+  }
+
+  for name in "${pkgname[@]}"; do
+    name="${name}-${_fullver}-x86_64.pkg.tar.zst"
+    url="$(jq -r --arg name "$name" '.assets.links[] | select(.name == $name) | .url' <<< "$release")"
+    if [ -z "$url" ]; then
+      echo "ERROR: ${name} is not in release ${_fullver}"
+      exit 1
+    fi
+    curl -fL -o "$name" "$url"
+  done
+}
+
+_repackage() {
+  local file="${pkgname}-${_fullver}-x86_64.pkg.tar.zst" info
+  info="$(bsdtar -xOf "$file" .PKGINFO)"
+  _field() { sed -n "s/^$1 = //p" <<< "$info"; }
+
+  pkgdesc="$(_field pkgdesc)"
+  mapfile -t license < <(_field license)
+  mapfile -t depends < <(_field depend)
+  mapfile -t optdepends < <(_field optdepend)
+  # NVIDIA-MODULE conflicts with the DKMS packages linux-garuda keeps
+  mapfile -t provides < <(_field provides | grep -vx 'NVIDIA-MODULE')
+  mapfile -t conflicts < <(_field conflict)
+  mapfile -t replaces < <(_field replaces)
+
+  mkdir -p "${pkgdir}"
+  bsdtar -xpf "$file" -C "${pkgdir}"
+  find "${pkgdir}" -maxdepth 1 -name ".*" ! -name "." -delete
+}
+
+for _p in "${pkgname[@]}"; do
+  eval "package_$_p() { _repackage; }"
+done
