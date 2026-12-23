@@ -1,10 +1,14 @@
 # Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
 
-pkgname=garuda-uki
+pkgbase=garuda-uki
+pkgname=(
+  garuda-uki
+  garuda-uki-eac
+)
 _kver=7.4.0-1
 pkgver=${_kver/-/.}
-pkgrel=1
-pkgdesc='Signed generic UKIs of linux-garuda for the rescue and Easy Anti-Cheat entries of systemd-boot'
+pkgrel=2
+pkgdesc='Signed UKIs for the generic and Easy Anti-Cheat entries of systemd-boot'
 arch=(any)
 url='https://gitlab.com/garuda-linux/tools/image-builder'
 license=(
@@ -13,19 +17,33 @@ license=(
   GPL-3.0-or-later
   LGPL-2.1-or-later
 )
-depends=('systemd>=261')
-install=$pkgname.install
-_registry="https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/$pkgname/$_kver"
+_registry="https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/$pkgbase/$_kver"
+_eac_url="${_registry%/*}/20261223/garuda-linux-garuda-eac-20261223.efi" # 7.4.0-1/ has linux-garuda under the EAC name
 source=(
   "garuda-linux-garuda-$_kver.efi::$_registry/garuda-linux-garuda.efi"
-  "garuda-linux-garuda-eac-$_kver.efi::$_registry/garuda-linux-garuda-eac.efi"
+  "garuda-linux-garuda-eac-$_kver.efi::$_eac_url"
 )
 sha256sums=(
   0afaa6861c6d667f0d698ff755de44203e757d98b6915ca8fc535df581c708d3
-  950ae4a697c51f5230021447da6e398c7bc9b5175f2bf260796a94627a05f8a7
+  bf302cdaaf8eb53efc2f150b7da258a02116374ea68dd7aa4b63a95e835fd205
 )
 
-package() {
-  install -Dm644 "garuda-linux-garuda-$_kver.efi" "$pkgdir/usr/lib/$pkgname/garuda-linux-garuda.efi"
-  install -Dm644 "garuda-linux-garuda-eac-$_kver.efi" "$pkgdir/usr/lib/$pkgname/garuda-linux-garuda-eac.efi"
+package_garuda-uki() {
+  pkgdesc='Signed UKI of linux-garuda for the generic entry of systemd-boot'
+  depends=('systemd>=261')
+  install=garuda-uki.install
+
+  install -Dm644 "garuda-linux-garuda-$_kver.efi" "$pkgdir/usr/lib/garuda-uki/garuda-linux-garuda.efi"
+}
+
+package_garuda-uki-eac() {
+  pkgdesc='Signed UKI of linux-garuda-eac for the Easy Anti-Cheat entry of systemd-boot'
+  # The UKI boots with the modules of this kernel from the root file system
+  depends=(
+    'systemd>=261'
+    "linux-garuda-eac=$_kver"
+  )
+  install=garuda-uki-eac.install
+
+  install -Dm644 "garuda-linux-garuda-eac-$_kver.efi" "$pkgdir/usr/lib/garuda-uki/garuda-linux-garuda-eac.efi"
 }

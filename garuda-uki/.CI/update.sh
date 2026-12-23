@@ -17,7 +17,8 @@ sum_eac="$(sum garuda-linux-garuda-eac.efi)"
 [[ ${#sum_generic} == 64 && ${#sum_eac} == 64 ]] || exit 1
 
 echo "garuda-uki: $current -> $latest"
-sed -i -e "s/^_kver=.*/_kver=$latest/" -e 's/^pkgrel=.*/pkgrel=1/' PKGBUILD
+sed -i -e "s/^_kver=.*/_kver=$latest/" -e 's/^pkgrel=.*/pkgrel=1/' \
+  -e 's|^_eac_url=.*|_eac_url="$_registry/garuda-linux-garuda-eac.efi"|' PKGBUILD
 awk -v a="$sum_generic" -v b="$sum_eac" '
   /^sha256sums=\(/ { print "sha256sums=("; print "  " a; print "  " b; print ")"; skip = 1; next }
   skip { if (/\)/) skip = 0; next }
@@ -26,7 +27,7 @@ awk -v a="$sum_generic" -v b="$sum_eac" '
 mv PKGBUILD.new PKGBUILD
 
 tmp="$(mktemp -d)"
-cp PKGBUILD garuda-uki.install "$tmp/"
+cp PKGBUILD garuda-uki.install garuda-uki-eac.install "$tmp/"
 
 if ((EUID == 0)); then
   chown -R nobody "$tmp"

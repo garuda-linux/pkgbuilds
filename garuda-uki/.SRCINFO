@@ -1,18 +1,25 @@
 pkgbase = garuda-uki
-	pkgdesc = Signed generic UKIs of linux-garuda for the rescue and Easy Anti-Cheat entries of systemd-boot
+	pkgdesc = Signed UKIs for the generic and Easy Anti-Cheat entries of systemd-boot
 	pkgver = 7.4.0.1
-	pkgrel = 1
+	pkgrel = 2
 	url = https://gitlab.com/garuda-linux/tools/image-builder
-	install = garuda-uki.install
 	arch = any
 	license = GPL-2.0-only
 	license = GPL-2.0-or-later
 	license = GPL-3.0-or-later
 	license = LGPL-2.1-or-later
-	depends = systemd>=261
 	source = garuda-linux-garuda-7.4.0-1.efi::https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/garuda-uki/7.4.0-1/garuda-linux-garuda.efi
-	source = garuda-linux-garuda-eac-7.4.0-1.efi::https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/garuda-uki/7.4.0-1/garuda-linux-garuda-eac.efi
+	source = garuda-linux-garuda-eac-7.4.0-1.efi::https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/garuda-uki/20261223/garuda-linux-garuda-eac-20261223.efi
 	sha256sums = 0afaa6861c6d667f0d698ff755de44203e757d98b6915ca8fc535df581c708d3
-	sha256sums = 950ae4a697c51f5230021447da6e398c7bc9b5175f2bf260796a94627a05f8a7
+	sha256sums = bf302cdaaf8eb53efc2f150b7da258a02116374ea68dd7aa4b63a95e835fd205
 
 pkgname = garuda-uki
+	pkgdesc = Signed UKI of linux-garuda for the generic entry of systemd-boot
+	install = garuda-uki.install
+	depends = systemd>=261
+
+pkgname = garuda-uki-eac
+	pkgdesc = Signed UKI of linux-garuda-eac for the Easy Anti-Cheat entry of systemd-boot
+	install = garuda-uki-eac.install
+	depends = systemd>=261
+	depends = linux-garuda-eac=7.4.0-1
