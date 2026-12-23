@@ -1,7 +1,7 @@
 pkgbase = bootvine
 	pkgdesc = Live dependency tree of systemd jobs on the boot console
 	pkgver = 0.1.3
-	pkgrel = 1
+	pkgrel = 2
 	url = https://codeberg.org/wvhulle/bootvine
 	arch = x86_64
 	license = GPL-3.0-or-later
@@ -9,7 +9,7 @@ pkgbase = bootvine
 	makedepends = pkgconf
 	makedepends = systemd
 	depends = dbus
-	depends = gcc-libs
+	depends = libgcc
 	depends = systemd-libs
 	options = !lto
 	source = bootvine-0.1.3.tar.gz::https://codeberg.org/wvhulle/bootvine/archive/v0.1.3.tar.gz

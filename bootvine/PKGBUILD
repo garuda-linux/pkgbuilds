@@ -2,12 +2,12 @@
 
 pkgname=bootvine
 pkgver=0.1.3
-pkgrel=1
+pkgrel=2
 pkgdesc="Live dependency tree of systemd jobs on the boot console"
 arch=('x86_64')
 url="https://codeberg.org/wvhulle/bootvine"
 license=('GPL-3.0-or-later')
-depends=('dbus' 'gcc-libs' 'systemd-libs')
+depends=('dbus' 'libgcc' 'systemd-libs')
 makedepends=('cargo' 'pkgconf' 'systemd')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 sha256sums=('89d53d937f818ec80b54c9f9d8c501f7254f8b776e549543bb39a87da264ca0b')

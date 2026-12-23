@@ -1,0 +1,4 @@
+[bootvine]
+source = "git"
+git = "https://codeberg.org/wvhulle/bootvine.git"
+prefix = "v"
