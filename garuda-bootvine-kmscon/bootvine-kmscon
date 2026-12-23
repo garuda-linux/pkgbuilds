@@ -1,7 +1,35 @@
 #!/usr/bin/bash
+# kmscon 11 moved these options to its config file. Git builds of it still report 10.1.2, so the version does not tell
+if [[ $(/usr/bin/kmscon --help 2>&1) == *--font-name* ]]; then
+  settings=(
+    --no-reset-env --no-mouse
+    "--font-name=$BOOTVINE_TERMINAL_FONT" "--font-size=$BOOTVINE_TERMINAL_FONT_SIZE"
+    "--palette=custom"
+    "--palette-black=46,52,64"
+    "--palette-red=191,97,106"
+    "--palette-green=163,190,140"
+    "--palette-yellow=235,203,139"
+    "--palette-blue=129,161,193"
+    "--palette-magenta=180,142,173"
+    "--palette-cyan=136,192,208"
+    "--palette-light-grey=229,233,240"
+    "--palette-dark-grey=76,86,106"
+    "--palette-light-red=191,97,106"
+    "--palette-light-green=163,190,140"
+    "--palette-light-yellow=235,203,139"
+    "--palette-light-blue=129,161,193"
+    "--palette-light-magenta=180,142,173"
+    "--palette-light-cyan=143,188,187"
+    "--palette-white=236,239,244"
+    "--palette-foreground=229,233,240"
+    "--palette-background=0,0,0"
+  )
+else
+  settings=(--config=/usr/lib/garuda/bootvine-kmscon.toml)
+fi
+
 # kmscon --oneshot exits 0 once bootvine ends, whatever its status, so a failure is kmscon's own
-(exec -a @kmscon /usr/bin/kmscon --vt=12 --switchvt --oneshot --no-issue --no-reset-env --no-mouse \
-  "--font-name=$BOOTVINE_TERMINAL_FONT" "--font-size=$BOOTVINE_TERMINAL_FONT_SIZE" \
+(exec -a @kmscon /usr/bin/kmscon --vt=12 --switchvt --oneshot --no-issue "${settings[@]}" \
   --login -- /usr/bin/bootvine "$@") && exit
 # ExecStartPre stopped the console password agent for kmscon. Plain bootvine waits behind it when a prompt is already pending
 [[ $1 == --shutdown ]] || systemctl --no-block start systemd-ask-password-console.path
