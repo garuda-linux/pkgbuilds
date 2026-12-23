@@ -62,7 +62,7 @@ def color(level: str, text: str) -> str:
 
 
 def die(text: str) -> None:
-    print(color("CRITICAL", text))
+    print(color("CRITICAL", f":: {text}"))
     sys.exit(1)
 
 
@@ -76,14 +76,14 @@ def run_visible(cmd: list[str], failure: str) -> None:
 
 
 def print_paths(level: str, heading: str, paths: list) -> None:
-    print(color(level, heading))
+    print(color(level, f":: {heading}"))
     for path in paths:
         print(f"  {path}")
 
 
 def ask_consent(prompt: str) -> bool:
     try:
-        return input(f"{prompt} [y/N]: ").strip().lower() in ("y", "yes")
+        return input(f":: {prompt} [y/N]: ").strip().lower() in ("y", "yes")
     except (KeyboardInterrupt, EOFError):
         print()
         return False
@@ -234,7 +234,10 @@ def sign_other_files(esp: Path) -> None:
         others,
     )
     print(
-        "With Secure Boot on they only start when signed. Sign them only if you know where they come from."
+        color(
+            "INFO",
+            ":: With Secure Boot on they only start when signed. Sign them only if you know where they come from.",
+        )
     )
     if not ask_consent("Sign them?"):
         return
@@ -280,7 +283,7 @@ def warn_unencrypted_keys() -> None:
     print(
         color(
             "HIGH",
-            f"The root file system is not encrypted. Anyone who can read the disk can copy the keys in "
+            f":: The root file system is not encrypted. Anyone who can read the disk can copy the keys in "
             f"{SBCTL_KEYS} and sign a changed UKI or kernel command line that this machine then boots.",
         )
     )
@@ -339,8 +342,8 @@ def enable_secure_boot(yes: bool) -> None:
         print(
             color(
                 "HIGH",
-                "The firmware is not in Setup Mode, so no keys can be enrolled.\n"
-                "In the firmware settings, turn Secure Boot off and delete or reset the Secure Boot keys "
+                ":: The firmware is not in Setup Mode, so no keys can be enrolled.\n"
+                ":: In the firmware settings, turn Secure Boot off and delete or reset the Secure Boot keys "
                 '(often called "Clear Secure Boot keys" or "Reset to Setup Mode"), then run this again.',
             )
         )
@@ -352,7 +355,7 @@ def enable_secure_boot(yes: bool) -> None:
         sys.exit(1)
 
     esp = esp_path()
-    print(color("INFO", "This will:"))
+    print(color("INFO", ":: This will:"))
     print("  - create Secure Boot keys for this machine with sbctl, unless they exist")
     print(
         "  - enroll them together with Microsoft's keys, so Windows and the firmware of add-in cards keep working"
@@ -435,7 +438,7 @@ def show_status() -> None:
     status = sbctl_status()
 
     def line(ok: bool, good: str, bad: str) -> None:
-        print(color("GREEN", good) if ok else color("HIGH", bad))
+        print(color("GREEN", f":: {good}") if ok else color("HIGH", f":: {bad}"))
 
     line(status["installed"], "Secure Boot keys exist.", "No Secure Boot keys exist.")
     line(
@@ -449,14 +452,14 @@ def show_status() -> None:
         "Secure Boot is off in the firmware settings.",
     )
     if status["setup_mode"]:
-        print(color("INFO", "The firmware is in Setup Mode."))
+        print(color("INFO", ":: The firmware is in Setup Mode."))
     if status["installed"]:
         warn_unencrypted_keys()
     if not uki_conf_signing():
         print(
             color(
                 "INFO",
-                "To set up Secure Boot, run this script with --install as root.",
+                ":: To set up Secure Boot, run this script with --install as root.",
             )
         )
 

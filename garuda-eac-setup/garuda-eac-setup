@@ -1,0 +1,773 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import mmap
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import NamedTuple
+
+COLORS = {
+    "CRITICAL": "\033[91m",
+    "HIGH": "\033[31m",
+    "INFO": "\033[34m",
+    "GREEN": "\033[32m",
+    "RESET": "\033[0m",
+}
+
+SDBOOT_CLI = "garuda-secureboot-sdboot"
+GARUDA_CA = Path("/usr/share/garuda/secureboot/garuda-secureboot.crt")
+# Unsigned ISOs install no GARUDA_CA, the signed systemd-boot package has the same certificate
+SHIPPED_CA = Path("/usr/lib/systemd-boot-garuda-signed/garuda-secureboot.crt")
+CUSTOM_DB = Path("/var/lib/sbctl/keys/custom/db")
+GARUDA_CA_DER = CUSTOM_DB / "garuda-secureboot.der"
+DB_VARIABLE = Path("/sys/firmware/efi/efivars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f")
+
+UKI_CONF = Path("/etc/kernel/uki.conf")
+UKI_CONF_BEGIN = "# BEGIN garuda-secureboot-sdboot"
+
+EAC_UKI = Path("/usr/lib/garuda-uki/garuda-linux-garuda-eac.efi")
+EAC_TITLE = "Garuda Linux (Easy Anti-Cheat)"
+EAC_ENTRY_UKI = re.compile(r"^uki\s+(/\S*/garuda-linux-garuda-eac\.efi)\s*$", re.M)
+EAC_OPTIONS = (
+    "lockdown=integrity",
+    "module.sig_enforce=1",
+    "sysctl.kernel.kexec_load_disabled=1",
+    "iommu.passthrough=0",
+    "lsm=landlock,lockdown,yama,integrity,bpf",
+)
+NVIDIA_OPEN_PACKAGE = "linux-garuda-eac-nvidia-open"
+NVIDIA_580XX_PACKAGE = "linux-garuda-eac-nvidia-580xx"
+
+# x86-64 root partition type of the Discoverable Partitions Specification
+ROOT_PARTITION_TYPE = "4f68bce3-e8cd-4db1-96e7-fbcaf984b709"
+FSTAB = Path("/etc/fstab")
+CRYPTTAB = Path("/etc/crypttab")
+VCONSOLE = Path("/etc/vconsole.conf")
+
+# Columns of fstab and crypttab lines from split_columns, which keeps the whitespace between them
+SOURCE_COLUMN = 0
+MOUNT_POINT_COLUMN = 2
+OPTIONS_COLUMN = 6
+
+
+class Check(NamedTuple):
+    ok: bool
+    text: str
+
+
+class Partition(NamedTuple):
+    name: str
+    type: str
+    disk: str
+
+
+class BootEntry(NamedTuple):
+    id: str
+    uki: Path
+
+
+def color(level: str, text: str) -> str:
+    return f"{COLORS[level]}{text}{COLORS['RESET']}"
+
+
+def info(text: str) -> None:
+    print(color("INFO", f":: {text}"))
+
+
+def success(text: str) -> None:
+    print(color("GREEN", f":: {text}"))
+
+
+def warn(text: str) -> None:
+    print(color("HIGH", f":: {text}"))
+
+
+def error(text: str) -> None:
+    print(color("CRITICAL", f":: {text}"))
+
+
+def die(text: str) -> None:
+    error(text)
+    sys.exit(1)
+
+
+def ask_consent(prompt: str) -> bool:
+    try:
+        return input(f":: {prompt} [y/N]: ").strip().lower() in ("y", "yes")
+    except (KeyboardInterrupt, EOFError):
+        print()
+        return False
+
+
+def run(*command: str) -> subprocess.CompletedProcess:
+    return subprocess.run(command, capture_output=True, text=True, check=False)
+
+
+def succeeds(*command: str) -> bool:
+    return run(*command).returncode == 0
+
+
+def output(*command: str) -> str:
+    return run(*command).stdout.strip()
+
+
+def run_visible(command: list[str], failure: str) -> None:
+    if subprocess.run(command, check=False).returncode != 0:
+        die(failure)
+
+
+def read(path: Path) -> str:
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return ""
+
+
+def sbctl_status() -> dict:
+    result = run("sbctl", "status", "--json")
+
+    if result.returncode != 0:
+        die(f"sbctl status failed: {result.stderr.strip()}")
+
+    return json.loads(result.stdout)
+
+
+def installed(package: str) -> bool:
+    return succeeds("pacman", "-Q", package)
+
+
+def nvidia_package() -> str | None:
+    # DKMS modules do not load under the signature enforcement of the EAC kernel
+    if installed("nvidia-580xx-utils"):
+        return NVIDIA_580XX_PACKAGE
+
+    if installed("nvidia-utils"):
+        return NVIDIA_OPEN_PACKAGE
+
+    return None
+
+
+def boot_path() -> Path:
+    result = run("bootctl", "--print-boot-path")
+
+    if result.returncode != 0:
+        die(f"Could not find the boot partition: {result.stderr.strip()}")
+
+    return Path(result.stdout.strip())
+
+
+def mount_source(target: str) -> str:
+    # btrfs appends the subvolume, as in /dev/mapper/root[/@]
+    source = output("findmnt", "-no", "SOURCE", "--target", target)
+    return source.split("[", 1)[0]
+
+
+def partition_of(device: str) -> Partition | None:
+    # With --inverse the children of a device are the devices below it: LUKS, partition, disk
+    tree = output("lsblk", "-Jspo", "NAME,TYPE,PARTTYPE", device)
+    devices = json.loads(tree)["blockdevices"] if tree else []
+
+    while devices:
+        current = devices[0]
+        below = current.get("children", [])
+
+        if current["type"] == "part":
+            disk = below[0]["name"] if below else ""
+            return Partition(current["name"], current["parttype"], disk)
+
+        devices = below
+
+    return None
+
+
+def root_encrypted() -> bool:
+    return "crypt" in output("lsblk", "-nso", "TYPE", mount_source("/")).split()
+
+
+def has_tpm2() -> bool:
+    return read(Path("/sys/class/tpm/tpm0/tpm_version_major")) == "2"
+
+
+def firmware_has_iommu() -> bool:
+    tables = Path("/sys/firmware/acpi/tables")
+    return any((tables / name).exists() for name in ("DMAR", "IVRS"))
+
+
+def iommu_active() -> bool:
+    groups = Path("/sys/kernel/iommu_groups")
+    return groups.is_dir() and any(groups.iterdir())
+
+
+def hardware_problems() -> list[str]:
+    problems = []
+
+    if not has_tpm2():
+        problems.append(
+            "No TPM 2.0 chip was found. Easy Anti-Cheat needs one. In the firmware settings, turn on "
+            'the TPM (often called "fTPM", "PTT" or "Security Device Support").'
+        )
+
+    if not firmware_has_iommu():
+        problems.append(
+            "The IOMMU is off. Easy Anti-Cheat needs it. In the firmware settings, turn on "
+            '"VT-d" (Intel) or "AMD-Vi" / "IOMMU" (AMD).'
+        )
+
+    return problems
+
+
+def install_problems() -> list[str]:
+    problems = []
+    subvolume = output("findmnt", "-no", "FSROOT", "/")
+
+    if "/.snapshots/" in subvolume:
+        problems.append(
+            "This system was started from a snapshot. Restore it or start the normal entry, then run this again."
+        )
+    elif subvolume != "/@":
+        problems.append(
+            "The root file system is not the subvolume @ of the Garuda Linux layout, which the "
+            "Easy Anti-Cheat entry starts."
+        )
+
+    root = partition_of(mount_source("/"))
+    esp = partition_of(mount_source(str(boot_path())))
+
+    if root is None or root.type != ROOT_PARTITION_TYPE:
+        name = root.name if root else "?"
+        problems.append(
+            f"The root partition {name} does not have the Linux root partition type, so the "
+            "Easy Anti-Cheat entry cannot find it. Installs with Erase disk have it."
+        )
+    elif esp is None or root.disk != esp.disk:
+        problems.append(
+            "The root partition is not on the disk of the boot partition, so the Easy Anti-Cheat entry cannot find it."
+        )
+
+    return problems
+
+
+def unsigned_modules() -> list[str]:
+    # The flag E in /proc/modules marks a module without a valid signature
+    names = []
+
+    for line in read(Path("/proc/modules")).splitlines():
+        name, *_, flags = line.split()
+
+        if flags.startswith("(") and "E" in flags:
+            names.append(name)
+
+    return names
+
+
+def pe_section(path: Path, wanted: bytes) -> bytes:
+    with (
+        path.open("rb") as file,
+        mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as pe,
+    ):
+        (header,) = struct.unpack_from("<I", pe, 0x3C)
+        (section_count,) = struct.unpack_from("<H", pe, header + 6)
+        (optional_header_size,) = struct.unpack_from("<H", pe, header + 20)
+        table = header + 24 + optional_header_size
+
+        for index in range(section_count):
+            name, size, _, _, offset = struct.unpack_from(
+                "<8s4I", pe, table + 40 * index
+            )
+
+            if name.rstrip(b"\0") == wanted:
+                return pe[offset : offset + size]
+
+    return b""
+
+
+def console_keymap() -> str:
+    for line in read(VCONSOLE).splitlines():
+        if line.startswith("KEYMAP="):
+            return line.split("=", 1)[1].strip().strip('"')
+
+    return "us"
+
+
+def warn_unsigned_modules() -> None:
+    names = unsigned_modules()
+
+    if nvidia_package():
+        names = [name for name in names if not name.startswith("nvidia")]
+
+    if names:
+        warn(
+            "These drivers are not signed by the kernel and do not load in Easy Anti-Cheat mode: "
+            + ", ".join(names)
+        )
+
+
+def warn_kernel_mismatch() -> None:
+    kernel = pe_section(EAC_UKI, b".uname").decode().strip("\0\n ")
+
+    if kernel and not (Path("/usr/lib/modules") / kernel).is_dir():
+        warn(
+            f"The Easy Anti-Cheat kernel is {kernel}, but the installed kernel is a different version. "
+            "Some hardware may not work in Easy Anti-Cheat mode. Update the system with garuda-update. "
+            "If this stays, the Easy Anti-Cheat kernel for the new version is not published yet."
+        )
+
+
+def warn_us_keymap() -> None:
+    keymap = console_keymap()
+
+    if keymap != "us" and root_encrypted():
+        warn(
+            "In Easy Anti-Cheat mode the disk password is typed with the US keyboard layout, "
+            f"not with {keymap}. Letters such as y and z may sit on other keys."
+        )
+
+
+def split_columns(line: str) -> list[str]:
+    return re.split(r"(\s+)", line.strip())
+
+
+def add_nofail(columns: list[str]) -> None:
+    if len(columns) <= OPTIONS_COLUMN:
+        columns += [" ", "nofail"]
+    elif "nofail" not in columns[OPTIONS_COLUMN].split(","):
+        columns[OPTIONS_COLUMN] += ",nofail"
+
+
+def fix_fstab_line(line: str, esp: str) -> str:
+    columns = split_columns(line)
+
+    if len(columns) <= OPTIONS_COLUMN or line.lstrip().startswith("#"):
+        return line
+
+    # Older installs mount /dev/mapper/luks-*, which the EAC entry does not create
+    if columns[SOURCE_COLUMN].startswith("/dev/mapper/luks-"):
+        uuid = output("blkid", "-s", "UUID", "-o", "value", columns[SOURCE_COLUMN])
+
+        if uuid:
+            columns[SOURCE_COLUMN] = f"UUID={uuid}"
+
+    # The Easy Anti-Cheat kernel may lack the vfat module of the installed one
+    if columns[MOUNT_POINT_COLUMN] == esp:
+        add_nofail(columns)
+
+    return "".join(columns) + "\n"
+
+
+def fix_crypttab_line(line: str) -> str:
+    # The EAC entry opens the root container itself, so its crypttab entry fails as busy
+    columns = split_columns(line)
+
+    if len(columns) < 3 or line.lstrip().startswith("#"):
+        return line
+
+    has_password_column = len(columns) >= 5
+    if not has_password_column:
+        columns += [" ", "none"]
+
+    add_nofail(columns)
+
+    return "".join(columns) + "\n"
+
+
+def rewrite(path: Path, fix_line: Callable[[str], str], text: str) -> None:
+    if not path.exists():
+        return
+
+    old_lines = path.read_text().splitlines(keepends=True)
+    new_lines = []
+
+    for line in old_lines:
+        fixed = fix_line(line)
+        unchanged = fixed.strip() == line.strip()
+        new_lines.append(line if unchanged else fixed)
+
+    if new_lines == old_lines:
+        return
+
+    backup = path.with_name(f"{path.name}.garuda-eac-setup")
+    info(f"{text}. The old file is {backup}...")
+    shutil.copy2(path, backup)
+    path.write_text("".join(new_lines))
+
+
+def prepare_mounts() -> None:
+    esp = str(boot_path())
+
+    rewrite(
+        FSTAB,
+        lambda line: fix_fstab_line(line, esp),
+        f"Adjusting the mounts in {FSTAB}",
+    )
+    rewrite(CRYPTTAB, fix_crypttab_line, f"Adjusting {CRYPTTAB}")
+
+    run("systemctl", "daemon-reload")
+
+
+def secure_boot_prepared() -> bool:
+    status = sbctl_status()
+
+    return (
+        status["installed"]
+        and not status["setup_mode"]
+        and UKI_CONF_BEGIN in read(UKI_CONF)
+    )
+
+
+def ca_enrolled() -> bool:
+    try:
+        return GARUDA_CA_DER.read_bytes() in DB_VARIABLE.read_bytes()
+    except OSError:
+        return False
+
+
+def write_ca() -> None:
+    if not GARUDA_CA.exists():
+        GARUDA_CA.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SHIPPED_CA, GARUDA_CA)
+
+    CUSTOM_DB.mkdir(parents=True, exist_ok=True)
+
+    convert = f"openssl x509 -in {GARUDA_CA} -outform DER -out {GARUDA_CA_DER}"
+    run_visible(convert.split(), f"Converting {GARUDA_CA} failed.")
+
+
+def set_up_secure_boot() -> None:
+    if not secure_boot_prepared():
+        info("Setting up Secure Boot...")
+        run_visible(
+            [SDBOOT_CLI, "--install", "--yes"],
+            "Setting up Secure Boot failed, see the messages above.",
+        )
+
+    # sbctl counts as installed once its key directory exists, so this must not run before create-keys
+    write_ca()
+
+    if not ca_enrolled():
+        info("Adding the Garuda Linux certificate to the firmware...")
+        enroll = "sbctl enroll-keys --append --partial db --custom --ignore-immutable"
+        run_visible(
+            enroll.split(),
+            "Adding the Garuda Linux certificate failed. The firmware keys are unchanged.",
+        )
+
+
+def find_eac_entry() -> BootEntry | None:
+    boot = boot_path()
+
+    for path in sorted((boot / "loader/entries").glob("*.conf")):
+        match = EAC_ENTRY_UKI.search(path.read_text())
+
+        if match:
+            # Boot counting adds +<left>[-<done>] to the file name, not to the ID
+            name = path.stem.split("+", 1)[0]
+            return BootEntry(f"{name}.conf", boot / match[1].lstrip("/"))
+
+    return None
+
+
+def ensure_eac_entry() -> BootEntry:
+    entry = find_eac_entry()
+
+    if entry is None:
+        info("Adding the Easy Anti-Cheat entry to the boot menu...")
+        run_visible(
+            ["bootctl", "link", str(EAC_UKI), f"--entry-title={EAC_TITLE}"],
+            "Adding the boot menu entry failed.",
+        )
+        entry = find_eac_entry()
+
+    if entry is None:
+        die("The Easy Anti-Cheat entry is still missing from the boot menu.")
+
+    if not succeeds("sbverify", "--cert", str(GARUDA_CA), str(entry.uki)):
+        die(
+            f"{entry.uki} is not signed by Garuda Linux. Reinstall it with: pacman -S garuda-uki-eac"
+        )
+
+    return entry
+
+
+def in_eac_mode() -> bool:
+    active = read(Path("/proc/cmdline")).split()
+    return all(option in active for option in EAC_OPTIONS)
+
+
+def system_checks() -> list[Check]:
+    status = sbctl_status()
+    kernel_types = Path("/sys/kernel/btf/vmlinux")
+
+    return [
+        Check(status["secure_boot"], "Secure Boot is on"),
+        Check(not status["setup_mode"], "The firmware is not in Setup Mode"),
+        Check(has_tpm2(), "TPM 2.0 is available"),
+        Check(kernel_types.exists(), "Kernel type information (BTF) is available"),
+    ]
+
+
+def eac_mode_checks() -> list[Check]:
+    lockdown = read(Path("/sys/kernel/security/lockdown"))
+    security_modules = read(Path("/sys/kernel/security/lsm")).split(",")
+    signatures_enforced = read(Path("/sys/module/module/parameters/sig_enforce"))
+    kexec_disabled = read(Path("/proc/sys/kernel/kexec_load_disabled"))
+
+    return [
+        Check("[integrity]" in lockdown, "The kernel is locked down"),
+        Check("bpf" in security_modules, "The BPF security module runs"),
+        Check(signatures_enforced == "Y", "Only signed drivers load"),
+        Check(kexec_disabled == "1", "kexec is off"),
+        Check(iommu_active(), "The IOMMU is on"),
+    ]
+
+
+def setup_checks() -> list[Check]:
+    has_entry = find_eac_entry() is not None
+
+    return [
+        Check(ca_enrolled(), "The Garuda Linux certificate is in the firmware"),
+        Check(has_entry, "The boot menu has the Easy Anti-Cheat entry"),
+    ]
+
+
+def show_checks(checks: list[Check]) -> bool:
+    for check in checks:
+        if check.ok:
+            print(color("GREEN", f"  ok    {check.text}"))
+        else:
+            print(color("HIGH", f"  FAIL  {check.text}"))
+
+    return all(check.ok for check in checks)
+
+
+def reboot_into(entry: BootEntry) -> None:
+    run_visible(
+        ["systemctl", "reboot", f"--boot-loader-entry={entry.id}"],
+        "Restarting into the Easy Anti-Cheat entry failed.",
+    )
+
+
+def offer_firmware_settings() -> None:
+    if ask_consent("Restart into the firmware settings now?"):
+        run_visible(
+            ["systemctl", "reboot", "--firmware-setup"],
+            "Restarting into the firmware settings failed.",
+        )
+
+
+def require_systemd_boot() -> None:
+    if not Path("/sys/firmware/efi").exists():
+        die("Easy Anti-Cheat needs a system that starts with UEFI.")
+
+    if not succeeds("bootctl", "is-installed", "--graceful"):
+        die(
+            "Easy Anti-Cheat mode needs the systemd-boot boot menu, which this system does not use."
+        )
+
+
+def require_supported_system() -> None:
+    problems = hardware_problems()
+
+    if problems:
+        for problem in problems:
+            error(problem)
+
+        offer_firmware_settings()
+        sys.exit(1)
+
+    problems = install_problems()
+
+    if problems:
+        for problem in problems:
+            error(problem)
+
+        sys.exit(1)
+
+
+def confirm_eac_mode() -> None:
+    info("This system runs in Easy Anti-Cheat mode.")
+
+    if not show_checks(system_checks() + eac_mode_checks()):
+        die("Some requirements are missing, see the list above.")
+
+    success("Everything is ready. Restart normally to leave Easy Anti-Cheat mode.")
+
+
+def describe_setup(missing_driver: str | None) -> None:
+    steps = [
+        "turn on Secure Boot support with garuda-secureboot-sdboot, unless that is done",
+        "add the Garuda Linux certificate to the firmware, so the Easy Anti-Cheat entry starts",
+        "add the Easy Anti-Cheat entry to the boot menu",
+    ]
+
+    if missing_driver:
+        steps.append(
+            f"install {missing_driver}, the NVIDIA driver of the Easy Anti-Cheat kernel"
+        )
+
+    info("This sets up a boot menu entry for games with Easy Anti-Cheat. It will:")
+
+    for step in steps:
+        print(f"  - {step}")
+
+    info(
+        "Normal starts stay as they are. Restart into the Easy Anti-Cheat entry to play."
+    )
+
+    warn_unsigned_modules()
+    warn_kernel_mismatch()
+    warn_us_keymap()
+
+
+def install_driver(package: str) -> None:
+    info(f"Installing {package}...")
+    run_visible(
+        ["pacman", "-S", "--needed", "--noconfirm", package],
+        f"Installing {package} failed.",
+    )
+
+
+def set_up() -> None:
+    require_systemd_boot()
+
+    if in_eac_mode():
+        confirm_eac_mode()
+        return
+
+    require_supported_system()
+
+    driver = nvidia_package()
+    missing_driver = driver if driver and not installed(driver) else None
+    describe_setup(missing_driver)
+
+    if not ask_consent("Continue?"):
+        return
+
+    if missing_driver:
+        install_driver(missing_driver)
+
+    set_up_secure_boot()
+    prepare_mounts()
+    entry = ensure_eac_entry()
+
+    if not sbctl_status()["secure_boot"]:
+        success(
+            "The setup is done. Last step: turn on Secure Boot in the firmware settings. "
+            "Then run this again from the normal entry, or pick the Easy Anti-Cheat entry in the boot menu."
+        )
+        offer_firmware_settings()
+        return
+
+    success("Everything is ready.")
+
+    if ask_consent("Restart into Easy Anti-Cheat mode now?"):
+        reboot_into(entry)
+
+
+def boot() -> None:
+    require_systemd_boot()
+
+    if not sbctl_status()["secure_boot"]:
+        die(
+            "Secure Boot is off, so the Easy Anti-Cheat entry would not start. Run garuda-eac-setup first."
+        )
+
+    entry = find_eac_entry()
+
+    if entry is None:
+        die("The boot menu has no Easy Anti-Cheat entry. Run garuda-eac-setup first.")
+
+    reboot_into(entry)
+
+
+def show_status() -> None:
+    require_systemd_boot()
+
+    if in_eac_mode():
+        info("This system runs in Easy Anti-Cheat mode.")
+        checks = system_checks() + eac_mode_checks()
+    else:
+        info("This system does not run in Easy Anti-Cheat mode.")
+        checks = system_checks() + setup_checks()
+
+    all_ok = show_checks(checks)
+    problems = hardware_problems() + install_problems()
+
+    for problem in problems:
+        warn(problem)
+
+    if problems or not all_ok:
+        sys.exit(1)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Set up and start the Easy Anti-Cheat boot entry of Garuda Linux. "
+        "Without options, it does every step that is missing."
+    )
+    parser.add_argument(
+        "--forcetty",
+        action="store_true",
+        help="Force color output even when not connected to a TTY.",
+    )
+    parser.add_argument(
+        "--wait",
+        action="store_true",
+        help="Wait for Enter before exiting, so a terminal opened from the menu stays open.",
+    )
+
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--boot",
+        action="store_true",
+        help="Restart into the Easy Anti-Cheat entry once.",
+    )
+    mode.add_argument(
+        "--status",
+        action="store_true",
+        help="Check the requirements of Easy Anti-Cheat.",
+    )
+
+    return parser.parse_args()
+
+
+def wait_for_enter() -> None:
+    try:
+        input(":: Press Enter to close this window.")
+    except (KeyboardInterrupt, EOFError):
+        pass
+
+
+def main() -> None:
+    args = parse_args()
+
+    # Keeps the lines in order with the output of garuda-secureboot-sdboot and sbctl
+    sys.stdout.reconfigure(line_buffering=True)
+
+    if not sys.stdout.isatty() and not args.forcetty:
+        COLORS.update(dict.fromkeys(COLORS, ""))
+
+    # sbctl reads its key directory, which only root can
+    if os.geteuid() != 0:
+        os.execvp("pkexec", ["pkexec", os.path.realpath(sys.argv[0]), *sys.argv[1:]])
+
+    try:
+        if args.boot:
+            boot()
+        elif args.status:
+            show_status()
+        else:
+            set_up()
+    finally:
+        if args.wait:
+            wait_for_enter()
+
+
+if __name__ == "__main__":
+    main()

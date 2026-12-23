@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Easy Anti-Cheat Mode
+Comment=Set up and start the boot entry for games with Easy Anti-Cheat
+Exec=garuda-eac-setup --wait
+Icon=security-high
+Terminal=true
+Categories=Game;System;
+Keywords=EAC;anticheat;anti-cheat;Secure Boot;
