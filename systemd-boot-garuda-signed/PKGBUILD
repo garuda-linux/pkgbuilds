@@ -1,0 +1,29 @@
+# Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
+
+pkgname=systemd-boot-garuda-signed
+_sdver=262.3-1
+pkgver=${_sdver/-/.}
+pkgrel=1
+pkgdesc='systemd-boot signed with the Garuda Linux Secure Boot key'
+arch=(x86_64)
+url='https://gitlab.com/garuda-linux/tools/image-builder'
+license=(LGPL-2.1-or-later)
+makedepends=(sbsigntools)
+_registry="https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/systemd-boot-signed/$_sdver"
+source=(
+  "systemd-bootx64-$_sdver.efi.signed::$_registry/systemd-bootx64.efi.signed"
+  "garuda-secureboot-$_sdver.crt::$_registry/garuda-secureboot.crt"
+)
+sha256sums=(
+  63f2ae2498efed2a0ca85c9829450589f277fe1850879b98ed1696c86c6773c4
+  082d8da837ad5957706bad7684ea038d62259de12bffc01d70821147b2beef59
+)
+
+build() {
+  sbverify --cert "garuda-secureboot-$_sdver.crt" "systemd-bootx64-$_sdver.efi.signed"
+}
+
+package() {
+  install -Dm644 "systemd-bootx64-$_sdver.efi.signed" "$pkgdir/usr/lib/$pkgname/systemd-bootx64.efi.signed"
+  install -Dm644 "garuda-secureboot-$_sdver.crt" "$pkgdir/usr/lib/$pkgname/garuda-secureboot.crt"
+}
