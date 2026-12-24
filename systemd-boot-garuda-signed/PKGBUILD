@@ -3,6 +3,7 @@
 pkgname=systemd-boot-garuda-signed
 _sdver=263-1
 pkgver=${_sdver/-/.}
+[[ $_sdver == *.* ]] || pkgver=${_sdver/-/.0.} # pacman sorts 263.2 after 263.1.1
 pkgrel=1
 pkgdesc='systemd-boot signed with the Garuda Linux Secure Boot key'
 arch=(x86_64)

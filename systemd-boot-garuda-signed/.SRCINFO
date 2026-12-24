@@ -1,6 +1,6 @@
 pkgbase = systemd-boot-garuda-signed
 	pkgdesc = systemd-boot signed with the Garuda Linux Secure Boot key
-	pkgver = 263.1
+	pkgver = 263.0.1
 	pkgrel = 1
 	url = https://gitlab.com/garuda-linux/tools/image-builder
 	arch = x86_64
