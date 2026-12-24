@@ -1,7 +1,7 @@
 # Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
 
 pkgname=systemd-boot-garuda-signed
-_sdver=262.3-1
+_sdver=263-1
 pkgver=${_sdver/-/.}
 pkgrel=1
 pkgdesc='systemd-boot signed with the Garuda Linux Secure Boot key'
@@ -15,7 +15,7 @@ source=(
   "garuda-secureboot-$_sdver.crt::$_registry/garuda-secureboot.crt"
 )
 sha256sums=(
-  63f2ae2498efed2a0ca85c9829450589f277fe1850879b98ed1696c86c6773c4
+  364b98d85e3ec695787f35bafcb7fa70354cbe32e0f777c44f34887649224569
   082d8da837ad5957706bad7684ea038d62259de12bffc01d70821147b2beef59
 )
 

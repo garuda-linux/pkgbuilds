@@ -1,14 +1,14 @@
 pkgbase = systemd-boot-garuda-signed
 	pkgdesc = systemd-boot signed with the Garuda Linux Secure Boot key
-	pkgver = 262.3.1
+	pkgver = 263.1
 	pkgrel = 1
 	url = https://gitlab.com/garuda-linux/tools/image-builder
 	arch = x86_64
 	license = LGPL-2.1-or-later
 	makedepends = sbsigntools
-	source = systemd-bootx64-262.3-1.efi.signed::https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/systemd-boot-signed/262.3-1/systemd-bootx64.efi.signed
-	source = garuda-secureboot-262.3-1.crt::https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/systemd-boot-signed/262.3-1/garuda-secureboot.crt
-	sha256sums = 63f2ae2498efed2a0ca85c9829450589f277fe1850879b98ed1696c86c6773c4
+	source = systemd-bootx64-263-1.efi.signed::https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/systemd-boot-signed/263-1/systemd-bootx64.efi.signed
+	source = garuda-secureboot-263-1.crt::https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/systemd-boot-signed/263-1/garuda-secureboot.crt
+	sha256sums = 364b98d85e3ec695787f35bafcb7fa70354cbe32e0f777c44f34887649224569
 	sha256sums = 082d8da837ad5957706bad7684ea038d62259de12bffc01d70821147b2beef59
 
 pkgname = systemd-boot-garuda-signed
