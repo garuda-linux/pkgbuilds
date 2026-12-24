@@ -9,15 +9,14 @@
 #   snapper-sdboot boot-once <number> [--reboot]  start the snapshot on the next boot only
 #   snapper-sdboot reset-saved  forget a snapshot entry saved by systemd-boot (default @saved)
 #
-# Snapshots with the same kernel version and the same initramfs share one
-# multi-profile UKI, built from the kernel and initramfs in their /boot. Each
-# snapshot is one profile of it, with the snapshot's own /etc/kernel/cmdline
-# plus rootflags=subvol=<snapshot>. btrfs takes the last subvol=, so the
-# snapshot is mounted. A Type #1 entry per snapshot selects its profile.
+# Snapshots with the same kernel version, initramfs and /etc/kernel/cmdline
+# share one UKI, built from the files in their /boot. A Type #1 entry per
+# snapshot adds a PE addon with rootflags=subvol=<snapshot> to it ("extra",
+# systemd-boot 263). btrfs takes the last subvol=, so the snapshot is mounted.
 # Read-only snapshots get their writable overlay from the dracut module
 # 50btrfs-snapshot-overlay (garuda-dracut-support).
 #
-# The UKIs live in EFI/snapper-sdboot/<pkgbase>-<version>-<initramfs hash>/
+# The UKIs live in EFI/snapper-sdboot/<pkgbase>-<version>-<hash>/
 # and not in EFI/Linux, so systemd-boot does not list them on its own and
 # kernel-install never removes them. Settings: /etc/snapper-sdboot.conf.
 # Snapshots with the snapper userdata sdboot=pin get their entry first.
@@ -35,8 +34,13 @@ readonly SNAPSHOTS=/.snapshots
 readonly NAME=snapper-sdboot
 readonly LAST_BOOTED=/sys/firmware/efi/efivars/LoaderEntryLastBooted-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
 
-# The PE header of the systemd-stub UKI holds 60 joined profiles (systemd 262)
-readonly MAX_PER_KERNEL=60
+# Older versions of systemd-boot ignore the addon of an entry
+readonly MIN_SYSTEMD_BOOT=263
+
+# systemd-boot starts the UKI without the addon when that is missing or not
+# signed. This subvolume does not exist, so the boot fails instead of starting
+# the normal system.
+readonly NO_ADDON="rootflags=subvol=@snapshot-addon-missing"
 
 # the snapshot list of the last sync_once round
 SYNCED=""
@@ -122,7 +126,7 @@ kernel_of() {
 # group_of <snapshot number>: prints "<group> <pkgbase> <kernel version>", the
 # group being the UKI directory the snapshot belongs to
 group_of() {
-  local n="$1" snap="$SNAPSHOTS/$1/snapshot" kernel pkgbase kver hash
+  local n="$1" snap="$SNAPSHOTS/$1/snapshot" kernel pkgbase kver cmdline hash
 
   if ! kernel="$(kernel_of "$snap")"; then
     warn "snapshot $n has no kernel in /boot, no entry"
@@ -136,12 +140,12 @@ group_of() {
     return 1
   fi
 
-  hash="$(sha256sum "$snap/boot/initramfs-$pkgbase.img" | cut -c1-12)"
+  cmdline="$(cmdline_of "$n")" || return 1
+  hash="$({ cat "$snap/boot/initramfs-$pkgbase.img" && echo "$cmdline"; } | sha256sum | cut -c1-12)"
   echo "$pkgbase-$kver-$hash $pkgbase $kver"
 }
 
-# cmdline_of <snapshot number> <subvolume>: the kernel command line of the
-# snapshot's profile
+# cmdline_of <snapshot number>: the kernel command line of the snapshot's UKI
 cmdline_of() {
   local cmdline="$SNAPSHOTS/$1/snapshot/etc/kernel/cmdline"
   [[ -s "$cmdline" ]] || cmdline=/etc/kernel/cmdline
@@ -151,7 +155,7 @@ cmdline_of() {
     return 1
   fi
 
-  echo "$(tr '\n' ' ' <"$cmdline") rootflags=subvol=$2"
+  echo "$(tr '\n' ' ' <"$cmdline") $NO_ADDON"
 }
 
 # title_of <snapshot number> <kernel version>
@@ -163,10 +167,10 @@ title_of() {
   echo "${title//$'\n'/ }"
 }
 
-# write_entry <esp> <snapshot number> <group> <profile> <kernel version>
+# write_entry <esp> <snapshot number> <group> <kernel version>
 write_entry() {
-  local esp="$1" n="$2" group="$3" profile="$4" title
-  title="$(title_of "$n" "$5")"
+  local esp="$1" n="$2" group="$3" title
+  title="$(title_of "$n" "$4")"
 
   mkdir -p "$esp/loader/entries"
   {
@@ -174,57 +178,66 @@ write_entry() {
     echo "version  $n"
     echo "sort-key $NAME"
     echo "uki      /EFI/$NAME/$group/snapshots.efi"
-    echo "profile  $profile"
+    echo "extra    /EFI/$NAME/$group/$n.addon.efi"
   } >"$esp/loader/entries/$NAME-$n.conf.tmp"
   mv "$esp/loader/entries/$NAME-$n.conf.tmp" "$esp/loader/entries/$NAME-$n.conf"
 }
 
-# build <esp> <group> <pkgbase> <kernel version> <subvolume prefix> <snapshot>...:
-# the UKI of a group, one profile per snapshot in the given order. Profile 0 is
-# the base of the UKI, the snapshots start at profile 1.
+# build <esp> <group> <pkgbase> <kernel version> <snapshot>: the UKI of a group,
+# from the files of one of its snapshots
 build() {
-  local esp="$1" group="$2" pkgbase="$3" kver="$4" subvol_prefix="$5"
-  shift 5
-  local dir="$esp/EFI/$NAME/$group" snap="$SNAPSHOTS/$1/snapshot" joins=() n cmdline base_cmdline=""
+  local esp="$1" group="$2" pkgbase="$3" kver="$4" snap="$SNAPSHOTS/$5/snapshot"
+  local dir="$esp/EFI/$NAME/$group" cmdline config=()
+  cmdline="$(cmdline_of "$5")" || return 1
+  [[ -f /etc/kernel/uki.conf ]] && config=(--config=/etc/kernel/uki.conf)
 
   rm -rf -- "$dir.tmp"
-  mkdir -p "$dir.tmp/profiles"
-
-  for n in "$@"; do
-    cmdline="$(cmdline_of "$n" "$subvol_prefix/$n/snapshot")" || {
-      rm -rf -- "$dir.tmp"
-      return 1
-    }
-    [[ -n "$base_cmdline" ]] || base_cmdline="$cmdline"
-
-    if ! ukify build --profile="ID=snapshot-$n
-TITLE=$(title_of "$n" "$kver")" --cmdline="$cmdline" --output="$dir.tmp/profiles/$n.efi" >/dev/null; then
-      rm -rf -- "$dir.tmp"
-      return 1
-    fi
-
-    joins+=("--join-profile=$dir.tmp/profiles/$n.efi")
-  done
-
+  mkdir -p "$dir.tmp"
   sed 's/^PRETTY_NAME="\(.*\)"$/PRETTY_NAME="\1 (snapshot)"/' \
     "$snap/usr/lib/os-release" >"$dir.tmp/os-release"
 
-  local config=()
-  [[ -f /etc/kernel/uki.conf ]] && config=(--config=/etc/kernel/uki.conf)
-
   if ! ukify build "${config[@]}" --linux="$snap/boot/vmlinuz-$pkgbase" \
-    --initrd="$snap/boot/initramfs-$pkgbase.img" --cmdline="$base_cmdline" \
-    --uname="$kver" --os-release="@$dir.tmp/os-release" "${joins[@]}" \
+    --initrd="$snap/boot/initramfs-$pkgbase.img" --cmdline="$cmdline" \
+    --uname="$kver" --os-release="@$dir.tmp/os-release" \
     --output="$dir.tmp/snapshots.efi" >/dev/null; then
     rm -rf -- "$dir.tmp"
     return 1
   fi
 
-  rm -rf -- "$dir.tmp/profiles" "$dir.tmp/os-release"
-  echo "$*" >"$dir.tmp/members"
+  rm -f "$dir.tmp/os-release"
   rm -rf -- "$dir"
   mv "$dir.tmp" "$dir"
-  log "built $group for snapshots $*"
+  log "built $group"
+}
+
+# write_addon <esp> <snapshot number> <group> <subvolume>
+write_addon() {
+  local addon="$1/EFI/$NAME/$3/$2.addon.efi" config
+  [[ -f "$addon" ]] && return 0
+
+  # Only the signing settings, the others are for complete UKIs
+  config="$(mktemp)"
+  {
+    echo "[UKI]"
+    grep -sE '^(SecureBoot|Signing|CertificateProvider)' /etc/kernel/uki.conf || true
+  } >"$config"
+
+  if ! ukify build --config="$config" --cmdline="rootflags=subvol=$4" --output="$addon.tmp" >/dev/null; then
+    rm -f "$config" "$addon.tmp"
+    return 1
+  fi
+
+  rm -f "$config"
+  mv "$addon.tmp" "$addon"
+  log "added snapshot $2"
+}
+
+# The version of systemd-boot on the ESP, for example 263
+systemd_boot_version() {
+  local version
+  version="$(grep -aoEm1 'LoaderInfo: systemd-boot [0-9]+' "$1/EFI/systemd/systemd-bootx64.efi" || true)"
+  version="${version##* }"
+  echo "${version:-0}"
 }
 
 present_entries() {
@@ -249,7 +262,7 @@ present_groups() {
 sync_once() {
   local esp="$1" subvol_prefix="$2"
   local wanted=() keep=() n info group version size budget existing_k=0 avail_k groups=0
-  local -A group_of_n=() kernel_of_group=() members=() per_version=() counted=() skipped=()
+  local -A group_of_n=() kernel_of_group=() members=() counted=() skipped=()
 
   mapfile -t wanted < <(wanted_snapshots)
 
@@ -264,9 +277,7 @@ sync_once() {
     group="${info%% *}"
     version="${info#* }"
 
-    if ((${per_version[$version]:-0} >= MAX_PER_KERNEL)) || [[ -n "${skipped[$group]:-}" ]]; then
-      continue
-    fi
+    [[ -z "${skipped[$group]:-}" ]] || continue
 
     if [[ -z "${counted[$group]:-}" ]]; then
       if ((groups >= MAX_GROUPS)); then
@@ -293,13 +304,11 @@ sync_once() {
       kernel_of_group[$group]="$version"
     fi
 
-    per_version[$version]=$((${per_version[$version]:-0} + 1))
     group_of_n[$n]="$group"
     keep+=("$n")
   done
 
-  # Oldest first, so a new snapshot keeps the profile numbers of the others
-  for n in $(printf '%s\n' "${keep[@]}" | sort -n); do
+  for n in "${keep[@]}"; do
     members[${group_of_n[$n]}]+="${members[${group_of_n[$n]}]:+ }$n"
   done
 
@@ -314,31 +323,32 @@ sync_once() {
     [[ -n "${members[$group]:-}" ]] || rm -rf -- "${esp:?}/EFI/$NAME/$group"
   done
 
-  local built=() profile
+  local addon
   for group in "${!members[@]}"; do
-    if [[ -f "$esp/EFI/$NAME/$group/snapshots.efi" &&
-      "$(cat "$esp/EFI/$NAME/$group/members" 2>/dev/null)" == "${members[$group]}" ]]; then
-      built+=("$group")
-      continue
-    fi
-
-    # shellcheck disable=SC2086 # members is a list of snapshot numbers
-    if build "$esp" "$group" ${kernel_of_group[$group]} "$subvol_prefix" ${members[$group]}; then
-      built+=("$group")
-    else
+    # shellcheck disable=SC2086 # kernel_of_group is the package and the version
+    if [[ ! -f "$esp/EFI/$NAME/$group/snapshots.efi" ]] &&
+      ! build "$esp" "$group" ${kernel_of_group[$group]} "${members[$group]%% *}"; then
       warn "building the UKI of $group failed, its snapshots get no entry"
       for n in ${members[$group]}; do
         rm -f "$esp/loader/entries/$NAME-$n.conf"
       done
+      continue
     fi
-  done
 
-  # Also refreshes the titles after snapper modify
-  for group in "${built[@]}"; do
-    profile=1
+    # The entry is written every time, snapper modify can change the title
     for n in ${members[$group]}; do
-      write_entry "$esp" "$n" "$group" "$profile" "${kernel_of_group[$group]#* }"
-      profile=$((profile + 1))
+      if write_addon "$esp" "$n" "$group" "$subvol_prefix/$n/snapshot"; then
+        write_entry "$esp" "$n" "$group" "${kernel_of_group[$group]#* }"
+      else
+        warn "building the addon of snapshot $n failed, no entry"
+        rm -f "$esp/loader/entries/$NAME-$n.conf"
+      fi
+    done
+
+    for addon in "$esp/EFI/$NAME/$group"/*.addon.efi; do
+      n="${addon##*/}"
+      n="${n%.addon.efi}"
+      [[ "${group_of_n[$n]:-}" == "$group" ]] || rm -f "$addon"
     done
   done
 
@@ -367,6 +377,15 @@ cmd_sync() {
   subvol_prefix="${root:+$root/}.snapshots"
 
   lock
+
+  # After an update of systemd, the ESP has the old systemd-boot until the next boot
+  if (($(systemd_boot_version "$esp") < MIN_SYSTEMD_BOOT)); then
+    bootctl update --graceful --no-variables || true
+  fi
+  if (($(systemd_boot_version "$esp") < MIN_SYSTEMD_BOOT)); then
+    warn "systemd-boot on the ESP is older than $MIN_SYSTEMD_BOOT, not changing the entries"
+    return 0
+  fi
 
   # Snapshots made while the sync runs are picked up by another round
   for _ in 1 2 3; do
