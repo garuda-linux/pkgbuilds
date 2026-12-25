@@ -1,6 +1,6 @@
 pkgbase = garuda-update
 	pkgdesc = The Garuda Linux update command, in a separate package to allow separate updating
-	pkgver = 5.8.4
+	pkgver = 5.8.5
 	pkgrel = 1
 	install = garuda-update.install
 	arch = any
@@ -18,7 +18,7 @@ pkgbase = garuda-update
 	source = logrotate
 	source = main-update
 	source = update-helper-scripts
-	sha512sums = 4f58eda1fede2acedc1fe1a4a8d672a526ac1dba269fb45e85432de7025c7bba269b404b622ac271143281bf244515123a228af2d91350fd6aada62c9efea19b
+	sha512sums = a92c3d6107314da8a1d69c6cec85f3f365866959a6162f7705cfbd988b4126ae1ab5bcb088a0e8b8bdb9c7569399c0540b8fbdcf1842e1cfc4bd6a1f159e259d
 	sha512sums = 20f13ce21e8c341b8b3b45dd79bb825081e0ac56ea6522a1a47457ecb0a76f6f3835722867c47e146717daf446bd3713d4ef3181aa4f8b9c43903d116e3f15f5
 	sha512sums = 3d2d208b7c180a06093b875012ff1efcdd17f9768ee1201c243849837c59dfe53957fc00a8971c2cc631eee1336b6edbf53088ed9c6dd61c03c013d3276756ab
 	sha512sums = ba3f22f436ac062feb53915ff51ffaa3020110f7ba2570c06737c71150a3f2a0a963c92fce825c84b03693cfccd859ac6435013da244876b545580a050c75f01
