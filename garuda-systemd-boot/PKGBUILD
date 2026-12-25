@@ -1,7 +1,7 @@
 # Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
 
 pkgname=garuda-systemd-boot
-pkgver=0.0.3
+pkgver=0.0.4
 pkgrel=1
 pkgdesc='systemd-boot with unified kernel images (UKI) for Garuda Linux'
 arch=(any)
@@ -15,6 +15,7 @@ depends=(
 )
 backup=(
   etc/kernel/install.conf
+  etc/kernel/tries
   etc/kernel/uki.conf
 )
 install=$pkgname.install
@@ -41,7 +42,8 @@ sha256sums=(
 
 package() {
   install -Dm644 install.conf "$pkgdir/etc/kernel/install.conf"
-  install -Dm644 tries "$pkgdir/usr/lib/kernel/tries"
+  # sbctl signs the UKI by its name and reads the tries only from /etc/kernel
+  install -Dm644 tries "$pkgdir/etc/kernel/tries"
   install -Dm644 uki.conf "$pkgdir/etc/kernel/uki.conf"
   install -Dm755 kernel-install-uki "$pkgdir/usr/lib/garuda/kernel-install-uki"
   install -Dm755 95-garuda-fallback.install "$pkgdir/usr/lib/kernel/install.d/95-garuda-fallback.install"

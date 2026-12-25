@@ -1,6 +1,6 @@
 pkgbase = garuda-systemd-boot
 	pkgdesc = systemd-boot with unified kernel images (UKI) for Garuda Linux
-	pkgver = 0.0.3
+	pkgver = 0.0.4
 	pkgrel = 1
 	url = https://gitlab.com/garuda-linux/tools/image-builder
 	install = garuda-systemd-boot.install
@@ -11,6 +11,7 @@ pkgbase = garuda-systemd-boot
 	depends = systemd-ukify
 	depends = garuda-dracut-support
 	backup = etc/kernel/install.conf
+	backup = etc/kernel/tries
 	backup = etc/kernel/uki.conf
 	source = install.conf
 	source = tries
