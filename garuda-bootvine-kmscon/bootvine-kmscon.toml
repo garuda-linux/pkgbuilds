@@ -1,4 +1,3 @@
-# Read by kmscon 11 and later, bootvine-kmscon passes the same settings as options to kmscon 10
 [terminal]
 reset-env = false
 

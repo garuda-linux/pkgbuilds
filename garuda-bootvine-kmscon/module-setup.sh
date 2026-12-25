@@ -21,10 +21,8 @@ install() {
     "${fonts[@]}" "${xkb[@]}"
   [[ $xkb_dir == /usr/share/X11/xkb ]] || inst_symlink /usr/share/X11/xkb
 
-  # No locale1 in the initrd, so kmscon gets the layout of the system from its config, kmscon.conf up to kmscon 10
-  mkdir -p "$initdir/etc/kmscon" "$initdir${config%/*}"
-  sed -nE 's/^\s*Option\s+"Xkb(Layout|Model|Variant|Options)"\s+"(.*)"/xkb-\L\1\E=\2/p' \
-    "$keyboard" 2>/dev/null >"$initdir/etc/kmscon/kmscon.conf"
+  # No locale1 in the initrd, so kmscon gets the layout of the system from its config
+  mkdir -p "$initdir${config%/*}"
   {
     cat "$config"
     printf '\n[keyboard]\n'
