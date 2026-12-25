@@ -30,6 +30,7 @@ if [[ "$(vercmp 11.0.0rc1 "$pkgver")" -gt 0 ]]; then
     python
     systemd
   )
+  checkdepends=(ttf-dejavu)
   optdepends=(
     'fontconfig: for freetype font rendering'
     'inotify-tools: for kmscon-launch-gui waiting mechanism'
