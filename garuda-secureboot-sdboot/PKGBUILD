@@ -1,7 +1,7 @@
 # Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
 
 pkgname=garuda-secureboot-sdboot
-pkgver=0.0.4
+pkgver=0.0.5
 pkgrel=1
 pkgdesc='Secure Boot with sbctl for Garuda Linux systems that boot systemd-boot'
 arch=(any)
@@ -20,7 +20,7 @@ source=(
   garuda-secureboot-sdboot
   95-garuda-secureboot-sdboot.hook
 )
-sha256sums=('36e774b2416fd3f2e783f17c17e5328315a4edb027fdea6106df2fbcd9408960'
+sha256sums=('8fc896bbbf6a592303111a22a88feefef6a61bd45d0434d2622873758d376c5b'
   'a31760f8b738272b248e79a03523d0f3debe169d5bac174baa787bf66e5058ce')
 
 package() {

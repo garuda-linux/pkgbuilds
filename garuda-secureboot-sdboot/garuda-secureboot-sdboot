@@ -333,6 +333,13 @@ def enroll_ca() -> None:
     )
 
 
+def check_ca_enrolled() -> None:
+    if not ca_enrolled():
+        die(
+            "The Garuda Linux certificate is not in the firmware db, so systemd-boot would not start."
+        )
+
+
 def enable_secure_boot(yes: bool) -> None:
     check_system()
     status = sbctl_status()
@@ -357,14 +364,14 @@ def enable_secure_boot(yes: bool) -> None:
     esp = esp_path()
     print(color("INFO", ":: This will:"))
     print("  - create Secure Boot keys for this machine with sbctl, unless they exist")
+    print(f"  - sign every UKI that is built from now on through {UKI_CONF}")
+    print(f"  - install systemd-boot signed by Garuda Linux on {esp}")
     print(
-        "  - enroll them together with Microsoft's keys, so Windows and the firmware of add-in cards keep working"
+        "  - enroll the keys together with Microsoft's keys, so Windows and the firmware of add-in cards keep working"
     )
     print(
         "  - enroll the Garuda Linux certificate, so systemd-boot, signed Garuda boot media and UKIs start"
     )
-    print(f"  - sign every UKI that is built from now on through {UKI_CONF}")
-    print(f"  - install systemd-boot signed by Garuda Linux on {esp}")
     warn_unencrypted_keys()
     if not yes and not ask_consent("Continue?"):
         sys.exit(0)
@@ -376,12 +383,7 @@ def enable_secure_boot(yes: bool) -> None:
     if enrolled:
         print(color("INFO", ":: The keys of this machine are enrolled already."))
         enroll_ca()
-    else:
-        enroll_keys()
-    if not ca_enrolled():
-        die(
-            "The Garuda Linux certificate is not in the firmware db, so systemd-boot would not start."
-        )
+        check_ca_enrolled()
 
     write_uki_conf()
     rebuild_ukis()
@@ -404,6 +406,10 @@ def enable_secure_boot(yes: bool) -> None:
             no_cmdline,
         )
         die(f"Check /etc/kernel/cmdline and {UKI_CONF}, then run --install again.")
+
+    if not enrolled:
+        enroll_keys()
+        check_ca_enrolled()
 
     print(
         color(
