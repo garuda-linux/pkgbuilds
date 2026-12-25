@@ -1,0 +1,54 @@
+# Arch only ships 10.x. 11 has fixes for losing the display when the GPU driver replaces simpledrm during boot
+if [[ "$(vercmp 11.0.0rc1 "$pkgver")" -gt 0 ]]; then
+  pkgver=11.0.0rc1
+  source=("git+$url.git#tag=v${pkgver/rc/-rc.}")
+  b2sums=('f7eb0db8fac4d48645a0a5987fbc786547825b5103a81be3cd4eff030c85302e859d7f6a947d5b65955afac72005d19aab3ec41f89d306892dc7eead055beeed')
+  backup=()
+  depends=(
+    bash
+    dbus
+    gcc-libs
+    glibc
+    libdrm
+    libxkbcommon
+    pam
+    systemd-libs
+    zlib
+  )
+  makedepends=(
+    cargo
+    check
+    docbook-xsl
+    fontconfig
+    freetype2
+    git
+    libglvnd
+    libxslt
+    linux-api-headers
+    mesa
+    meson
+    python
+    systemd
+  )
+  optdepends=(
+    'fontconfig: for freetype font rendering'
+    'inotify-tools: for kmscon-launch-gui waiting mechanism'
+    'libglvnd: for accelerated video output'
+    'libx11: for XKB compose support'
+    'mesa: for accelerated video output'
+  )
+
+  prepare() {
+    # arch-meson builds with --wrap-mode nodownload, so the crates of Cargo.lock are fetched here
+    meson subprojects download --sourcedir "$pkgname"
+  }
+
+  build() {
+    arch-meson "$pkgname" build -D dracut=disabled
+    meson compile -C build
+  }
+
+  check() {
+    meson test -C build --print-errorlogs
+  }
+fi

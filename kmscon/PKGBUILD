@@ -1,0 +1,78 @@
+# Maintainer: Tobias Powalowski <tpowa@archlinux.org>
+# Contributor: GreyXor <greyxor@protonmail.com>
+# Contributor: Kyle Keen <keenerd@gmail.com>
+# Contributor: Chris Tam <lchris314 at gmail dot com>
+# Contributor: Daniel Micay <danielmicay at gmail dotcom>
+# Contributor: David Herrmann <dh.herrmann@googlemail dot com>
+
+pkgbase=kmscon
+pkgname=(
+  kmscon
+  kmscon-terminfo
+)
+pkgver=10.1.3
+pkgrel=1
+arch=('x86_64')
+pkgdesc='Kernel Mode Setting (KMS) and DRM based virtual Console Emulator'
+url='https://github.com/kmscon/kmscon'
+license=('MIT')
+backup=('etc/kmscon/kmscon.conf')
+depends=(
+  bash
+  dbus
+  glib2
+  glibc
+  libdrm
+  libtsm
+  libxkbcommon
+  systemd-libs
+  zlib
+)
+makedepends=(
+  check
+  docbook-xsl
+  freetype2
+  git
+  libxslt
+  linux-api-headers
+  libglvnd
+  meson
+  pango
+)
+optdepends=(
+  'fontconfig: for freetype font rendering'
+  'inotify-tools: for kmscon-launch-gui waiting mechanism'
+  'libglvnd: for accelerated video output'
+  'libx11: for XKB compose support'
+  'pango: for pango font rendering'
+)
+source=(
+  git+${url}.git#tag=v${pkgver}
+)
+b2sums=('ce162c56a15e5a0beb2c08ee6df41af4f6410686f8a8148e61c0057c44f2cb3c9384b97a9a3d875957ddc4612d5131ecf92199aa2f90f6ae2e68d52c48158df5')
+
+#prepare() {
+#  cd "$pkgname"
+#  git pull origin pull/366/head
+#}
+
+build() {
+  arch-meson "$pkgname" build
+  meson compile -C build
+}
+
+package_kmscon() {
+  depends+=(kmscon-terminfo)
+  meson install -C build --destdir="$pkgdir"
+  install -Dm644 $pkgname/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+  rm -r "$pkgdir"/usr/share/terminfo
+}
+
+package_kmscon-terminfo() {
+  pkgdesc='Terminfo for kmscon'
+  depends=()
+  optdepends=()
+  mkdir -p "$pkgdir/usr/share/terminfo/k"
+  tic -x kmscon/scripts/terminfo/kmscon.ti -o "$pkgdir/usr/share/terminfo/"
+  install -Dm644 $pkgbase/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}
