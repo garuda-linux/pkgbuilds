@@ -5,9 +5,9 @@ pkgname=(
   garuda-uki
   garuda-uki-eac
 )
-_kver=7.4.0-1
+_kver=7.4.0-3
 pkgver=${_kver/-/.}
-pkgrel=2
+pkgrel=1
 pkgdesc='Signed UKIs for the generic and Easy Anti-Cheat entries of systemd-boot'
 arch=(any)
 url='https://gitlab.com/garuda-linux/tools/image-builder'
@@ -18,14 +18,14 @@ license=(
   LGPL-2.1-or-later
 )
 _registry="https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/$pkgbase/$_kver"
-_eac_url="${_registry%/*}/20261223/garuda-linux-garuda-eac-20261223.efi" # 7.4.0-1/ has linux-garuda under the EAC name
+_eac_url="$_registry/garuda-linux-garuda-eac.efi"
 source=(
   "garuda-linux-garuda-$_kver.efi::$_registry/garuda-linux-garuda.efi"
   "garuda-linux-garuda-eac-$_kver.efi::$_eac_url"
 )
 sha256sums=(
-  0afaa6861c6d667f0d698ff755de44203e757d98b6915ca8fc535df581c708d3
-  bf302cdaaf8eb53efc2f150b7da258a02116374ea68dd7aa4b63a95e835fd205
+  673efafa03498698fc8ff4390f52a4bb0f85835f9ae7ad89464746525f6f3142
+  7b99e327729c7c9dc1223b9ee674e669d808a44bca15ba8debcbb3f64fade985
 )
 
 package_garuda-uki() {
