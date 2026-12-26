@@ -28,6 +28,9 @@ SHIPPED_CA = Path("/usr/lib/systemd-boot-garuda-signed/garuda-secureboot.crt")
 CUSTOM_DB = Path("/var/lib/sbctl/keys/custom/db")
 GARUDA_CA_DER = CUSTOM_DB / "garuda-secureboot.der"
 DB_VARIABLE = Path("/sys/firmware/efi/efivars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f")
+LOADER_INFO_VARIABLE = Path(
+    "/sys/firmware/efi/efivars/LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+)
 
 UKI_CONF = Path("/etc/kernel/uki.conf")
 UKI_CONF_BEGIN = "# BEGIN garuda-secureboot-sdboot"
@@ -561,13 +564,29 @@ def offer_firmware_settings() -> None:
         )
 
 
+def started_by_systemd_boot() -> bool:
+    # bootctl is-installed also succeeds on GRUB systems with leftover systemd-boot files
+    try:
+        variable = LOADER_INFO_VARIABLE.read_bytes()
+    except OSError:
+        return False
+
+    attributes_size = 4
+    loader = variable[attributes_size:].decode("utf-16-le")
+    return loader.startswith("systemd-boot ")
+
+
 def require_systemd_boot() -> None:
     if not Path("/sys/firmware/efi").exists():
         die("Easy Anti-Cheat needs a system that starts with UEFI.")
 
-    if not succeeds("bootctl", "is-installed", "--graceful"):
+    if not started_by_systemd_boot() or not succeeds(
+        "bootctl", "is-installed", "--graceful"
+    ):
         die(
-            "Easy Anti-Cheat mode needs the systemd-boot boot menu, which this system does not use."
+            "Easy Anti-Cheat mode needs systemd-boot, but this system starts with another boot loader, "
+            "such as GRUB. Reinstall Garuda Linux from a current ISO, which uses systemd-boot, or migrate "
+            "this system to systemd-boot manually. After migrating, restart once before you run this again."
         )
 
 
