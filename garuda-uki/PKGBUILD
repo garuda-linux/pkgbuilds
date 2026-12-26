@@ -7,7 +7,7 @@ pkgname=(
 )
 _kver=7.4.0-5
 pkgver=${_kver/-/.}
-pkgrel=1
+pkgrel=2
 pkgdesc='Signed UKIs for the generic and Easy Anti-Cheat entries of systemd-boot'
 arch=(any)
 url='https://gitlab.com/garuda-linux/tools/image-builder'
@@ -18,14 +18,14 @@ license=(
   LGPL-2.1-or-later
 )
 _registry="https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/$pkgbase/$_kver"
-_eac_url="$_registry/garuda-linux-garuda-eac.efi"
+_eac_url="${_registry%/*}/20261226/garuda-linux-garuda-eac-20261226.efi" # the EAC UKI in 7.4.0-5/ has no IMAGE_ID of its own
 source=(
   "garuda-linux-garuda-$_kver.efi::$_registry/garuda-linux-garuda.efi"
   "garuda-linux-garuda-eac-$_kver.efi::$_eac_url"
 )
 sha256sums=(
   aa35f1704973722c81b5cde43a66e91eefafbd86c6e40e2a58d42464d6a5996e
-  f332a643edfd02ee7b474af0d8e54be9535e65442be66c05534f299303933e8f
+  3d5a73629b311c698d88162ac0656957c557e824a66cd80170ba78d5e51cc810
 )
 
 package_garuda-uki() {
@@ -40,10 +40,13 @@ package_garuda-uki-eac() {
   pkgdesc='Signed UKI of linux-garuda-eac for the Easy Anti-Cheat entry of systemd-boot'
   # The UKI boots with the modules of this kernel from the root file system
   depends=(
-    'systemd>=261'
+    'systemd>=263'
     "linux-garuda-eac=$_kver"
   )
   install=garuda-uki-eac.install
+
+  # Without its own IMAGE_ID the UKI could become the default entry in EFI/Linux
+  grep -aqx 'IMAGE_ID=garuda-eac' "garuda-linux-garuda-eac-$_kver.efi"
 
   install -Dm644 "garuda-linux-garuda-eac-$_kver.efi" "$pkgdir/usr/lib/garuda-uki/garuda-linux-garuda-eac.efi"
 }

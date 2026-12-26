@@ -1,17 +1,34 @@
 #!/bin/bash
 
+_uki=garuda-linux-garuda-eac.efi
+
 _boot_path() {
-	if ! bootctl --print-boot-path 2>/dev/null; then
-		echo ":: garuda-uki-eac: no ESP found, the boot menu entries were not changed" >&2
-		return 1
+	bootctl --print-boot-path 2>/dev/null
+}
+
+_add() {
+	local boot dest
+	if ! bootctl is-installed --graceful >/dev/null 2>&1 || ! boot="$(_boot_path)"; then
+		echo ":: garuda-uki-eac: systemd-boot is not installed, the boot menu was not changed" >&2
+		return 0
+	fi
+
+	# systemd-boot reads the CONDITION_*= keys of the UKI only in EFI/Linux, not in entries of bootctl link
+	dest="$boot/EFI/Linux/$_uki"
+	mkdir -p "${dest%/*}"
+	if ! cp "/usr/lib/garuda-uki/$_uki" "$dest.tmp" || ! mv "$dest.tmp" "$dest"; then
+		rm -f "$dest.tmp"
+		echo ":: garuda-uki-eac: could not write $dest, the Easy Anti-Cheat entry is missing" >&2
 	fi
 }
 
-_link() {
-	_boot_path >/dev/null || return 0
-	bootctl link /usr/lib/garuda-uki/garuda-linux-garuda-eac.efi --entry-title='Garuda Linux (Easy Anti-Cheat)'
+_remove() {
+	local boot
+	boot="$(_boot_path)" || return 0
+	rm -f "$boot/EFI/Linux/$_uki"
 }
 
+# Up to 7.4.0.5-1 the entry came from bootctl link
 _unlink() {
 	local boot entry id
 	boot="$(_boot_path)" || return 0
@@ -24,17 +41,18 @@ _unlink() {
 }
 
 post_install() {
-	_link
+	_add
 }
 
 pre_upgrade() {
 	_unlink
+	_remove
 }
 
 post_upgrade() {
-	_link
+	_add
 }
 
 pre_remove() {
-	_unlink
+	_remove
 }
