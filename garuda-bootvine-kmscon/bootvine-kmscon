@@ -1,6 +1,9 @@
 #!/usr/bin/bash
+config=/etc/kmscon/bootvine.toml
+[[ -f $config ]] || config=/usr/lib/garuda/bootvine-kmscon.toml
+
 # kmscon --oneshot exits 0 once bootvine ends, whatever its status, so a failure is kmscon's own
-(exec -a @kmscon /usr/bin/kmscon --config=/usr/lib/garuda/bootvine-kmscon.toml --vt=12 --switchvt --oneshot --no-issue \
+(exec -a @kmscon /usr/bin/kmscon --config="$config" --vt=12 --switchvt --oneshot --no-issue \
   --login -- /usr/bin/bootvine "$@") && exit
 # ExecStartPre stopped the console password agent for kmscon. Plain bootvine waits behind it when a prompt is already pending
 [[ $1 == --shutdown ]] || systemctl --no-block start systemd-ask-password-console.path
