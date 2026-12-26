@@ -4,7 +4,7 @@
 # Metadata comes from .PKGINFO, as the module packages pin the NVIDIA version of the build
 pkgbase="linux-garuda-eac"
 pkgver="7.4.0"
-pkgrel=5
+pkgrel=6
 _fullver="${pkgver}-${pkgrel}"
 pkgdesc='Linux EEVDF + LTO Cachy Sauce Kernel by CachyOS configured for Easy Anti-Cheat Linux v2'
 arch=(x86_64)
