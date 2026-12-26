@@ -5,7 +5,7 @@ pkgname=(
   garuda-uki
   garuda-uki-eac
 )
-_kver=7.4.0-3
+_kver=7.4.0-5
 pkgver=${_kver/-/.}
 pkgrel=1
 pkgdesc='Signed UKIs for the generic and Easy Anti-Cheat entries of systemd-boot'
@@ -24,8 +24,8 @@ source=(
   "garuda-linux-garuda-eac-$_kver.efi::$_eac_url"
 )
 sha256sums=(
-  673efafa03498698fc8ff4390f52a4bb0f85835f9ae7ad89464746525f6f3142
-  7b99e327729c7c9dc1223b9ee674e669d808a44bca15ba8debcbb3f64fade985
+  aa35f1704973722c81b5cde43a66e91eefafbd86c6e40e2a58d42464d6a5996e
+  f332a643edfd02ee7b474af0d8e54be9535e65442be66c05534f299303933e8f
 )
 
 package_garuda-uki() {
