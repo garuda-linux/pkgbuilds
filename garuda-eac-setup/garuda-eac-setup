@@ -36,8 +36,6 @@ UKI_CONF = Path("/etc/kernel/uki.conf")
 UKI_CONF_BEGIN = "# BEGIN garuda-secureboot-sdboot"
 
 EAC_UKI = Path("/usr/lib/garuda-uki/garuda-linux-garuda-eac.efi")
-EAC_TITLE = "Garuda Linux (Easy Anti-Cheat)"
-EAC_ENTRY_UKI = re.compile(r"^uki\s+(/\S*/garuda-linux-garuda-eac\.efi)\s*$", re.M)
 EAC_OPTIONS = (
     "lockdown=integrity",
     "module.sig_enforce=1",
@@ -463,17 +461,8 @@ def set_up_secure_boot() -> None:
 
 
 def find_eac_entry() -> BootEntry | None:
-    boot = boot_path()
-
-    for path in sorted((boot / "loader/entries").glob("*.conf")):
-        match = EAC_ENTRY_UKI.search(path.read_text())
-
-        if match:
-            # Boot counting adds +<left>[-<done>] to the file name, not to the ID
-            name = path.stem.split("+", 1)[0]
-            return BootEntry(f"{name}.conf", boot / match[1].lstrip("/"))
-
-    return None
+    uki = boot_path() / "EFI/Linux" / EAC_UKI.name
+    return BootEntry(uki.name, uki) if uki.exists() else None
 
 
 def ensure_eac_entry() -> BootEntry:
@@ -481,14 +470,12 @@ def ensure_eac_entry() -> BootEntry:
 
     if entry is None:
         info("Adding the Easy Anti-Cheat entry to the boot menu...")
+        uki = boot_path() / "EFI/Linux" / EAC_UKI.name
         run_visible(
-            ["bootctl", "link", str(EAC_UKI), f"--entry-title={EAC_TITLE}"],
+            ["install", "-D", "-m644", str(EAC_UKI), str(uki)],
             "Adding the boot menu entry failed.",
         )
-        entry = find_eac_entry()
-
-    if entry is None:
-        die("The Easy Anti-Cheat entry is still missing from the boot menu.")
+        entry = BootEntry(uki.name, uki)
 
     if not succeeds("sbverify", "--cert", str(GARUDA_CA), str(entry.uki)):
         die(
@@ -678,7 +665,8 @@ def set_up() -> None:
     if not sbctl_status()["secure_boot"]:
         success(
             "The setup is done. Last step: turn on Secure Boot in the firmware settings. "
-            "Then run this again from the normal entry, or pick the Easy Anti-Cheat entry in the boot menu."
+            "Then run this again from the normal entry, or pick the Easy Anti-Cheat entry in the boot menu. "
+            "The boot menu only shows it with Secure Boot and the TPM on."
         )
         offer_firmware_settings()
         return
