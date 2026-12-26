@@ -12,8 +12,8 @@ arch=(
 url="https://gitlab.com/garuda-linux/applications/toolbox"
 license=(GPL-3.0-or-later)
 depends=(
-  gcc-libs
   glibc
+  libgcc
   libxkbcommon
   vulkan-icd-loader
   pacman
