@@ -1,21 +1,35 @@
-# Maintainer: Orhun Parmaksız <orhun@archlinux.org>
+# Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
+# Contributor: Orhun Parmaksız <orhun@archlinux.org>
 
 pkgname=bootvine
 pkgver=0.5.0
-pkgrel=1
+pkgrel=3
 pkgdesc="Live dependency tree of systemd jobs on the boot console"
-arch=('x86_64')
+arch=(x86_64)
 url="https://codeberg.org/wvhulle/bootvine"
-license=('GPL-3.0-or-later')
-depends=('dbus' 'libgcc' 'glibc')
-makedepends=('cargo')
-optdepends=('fontconfig: pick Nerd Font glyphs when running inside kmscon')
-source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('15bb6d800b3c295dd50cb488933a0a030edbe7e42aaab1a1a87fc9782eeb7763')
-options=('!lto')
+license=(GPL-3.0-or-later)
+depends=(
+  glibc
+  libgcc
+)
+makedepends=(cargo)
+optdepends=('fontconfig: check the Nerd Font glyphs of the terminal font under kmscon')
+source=(
+  "$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz"
+  switch-root-timeout.patch
+)
+sha256sums=(
+  15bb6d800b3c295dd50cb488933a0a030edbe7e42aaab1a1a87fc9782eeb7763
+  8c995aec0df6cccfaeb88f0caf9c88733ac4cf78566781a40f9f2a4476ef55b0
+)
+options=(!lto)
 
 prepare() {
   cd "$pkgname"
+
+  # bootvine quit when systemd took over a second to re-execute at switch-root
+  patch -Np1 -i ../switch-root-timeout.patch
+
   export RUSTUP_TOOLCHAIN=stable
   cargo fetch --locked --target "$(rustc --print host-tuple)"
 }
@@ -34,13 +48,10 @@ check() {
 
 package() {
   cd "$pkgname"
-  install -Dm 644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
-  install -Dm 644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
 
-  install -Dm 755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+  # The dracut module is in garuda-dracut-support
+  install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
   "$pkgdir/usr/bin/$pkgname" install --destdir "$pkgdir" --initrd mkinitcpio --no-enable
-  install -Dm 755 bootvine-systemd/system-files/dracut/90bootvine/module-setup.sh \
-    -t "$pkgdir/usr/lib/dracut/modules.d/90bootvine"
 }
-
-# vim: ts=2 sw=2 et:
