@@ -7,9 +7,9 @@ if [[ "$(vercmp 11.0.0rc1 "$pkgver")" -gt 0 ]]; then
   depends=(
     bash
     dbus
-    gcc-libs
     glibc
     libdrm
+    libgcc
     libxkbcommon
     pam
     systemd-libs
