@@ -4,7 +4,7 @@
 pkgname=garuda-hooks
 pkgdesc="Additions and enhancements for Garuda Linux"
 pkgver=2.16.2
-pkgrel=1
+pkgrel=2
 arch=(any)
 license=(GPL)
 depends=(
@@ -15,7 +15,7 @@ depends=(
   kernel-modules-hook
   awk
   garuda-libs
-  gcc-libs
+  libgcc
 )
 optdepends=(
   'grub: GRUB update hooks'
