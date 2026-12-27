@@ -1,7 +1,7 @@
 pkgbase = garuda-uki
 	pkgdesc = Signed UKIs for the generic and Easy Anti-Cheat entries of systemd-boot
 	pkgver = 7.4.0.6
-	pkgrel = 1
+	pkgrel = 2
 	url = https://gitlab.com/garuda-linux/tools/image-builder
 	arch = any
 	license = GPL-2.0-only

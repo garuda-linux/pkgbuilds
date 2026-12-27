@@ -6,9 +6,14 @@ _boot_path() {
 	bootctl --print-boot-path 2>/dev/null
 }
 
+# On GRUB installs garuda-eac-setup adds a systemd-boot only for this UKI
+_has_loader() {
+	bootctl is-installed --graceful >/dev/null 2>&1 || [[ -e /boot/efi/EFI/garuda-eac/systemd-bootx64.efi ]]
+}
+
 _add() {
 	local boot dest
-	if ! bootctl is-installed --graceful >/dev/null 2>&1 || ! boot="$(_boot_path)"; then
+	if ! _has_loader || ! boot="$(_boot_path)"; then
 		echo ":: garuda-uki-eac: systemd-boot is not installed, the boot menu was not changed" >&2
 		return 0
 	fi

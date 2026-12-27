@@ -7,7 +7,7 @@ pkgname=(
 )
 _kver=7.4.0-6
 pkgver=${_kver/-/.}
-pkgrel=1
+pkgrel=2
 pkgdesc='Signed UKIs for the generic and Easy Anti-Cheat entries of systemd-boot'
 arch=(any)
 url='https://gitlab.com/garuda-linux/tools/image-builder'
