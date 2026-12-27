@@ -22,7 +22,25 @@ COLORS = {
 }
 
 SDBOOT_CLI = "garuda-secureboot-sdboot"
+GRUB_CLI = "garuda-secureboot"
+GRUB_SIGNING_FLAG = Path("/etc/garuda/secureboot/enabled")
+
+# garuda-secureboot and garuda-hooks only know this path as well
+GRUB_ESP = Path("/boot/efi")
+GRUB_LOADER = GRUB_ESP / "EFI/Garuda/grubx64.efi"
+GRUB_SHIM = GRUB_LOADER.with_name("shimx64.efi")
+GRUB_MOK = GRUB_LOADER.with_name("MOK.cer")
+
+# Epic rejects boot loaders signed with a key of this machine, such as GRUB, so the firmware starts
+# this systemd-boot directly through BootNext
+EAC_LOADER = GRUB_ESP / "EFI/garuda-eac/systemd-bootx64.efi"
+EAC_LOADER_LABEL = "Garuda EAC"
+EAC_LOADER_FIRMWARE_PATH = r"\EFI\garuda-eac\systemd-bootx64.efi"
+SIGNED_SYSTEMD_BOOT = Path(
+    "/usr/lib/systemd-boot-garuda-signed/systemd-bootx64.efi.signed"
+)
 GARUDA_CA = Path("/usr/share/garuda/secureboot/garuda-secureboot.crt")
+
 # Unsigned ISOs install no GARUDA_CA, the signed systemd-boot package has the same certificate
 SHIPPED_CA = Path("/usr/lib/systemd-boot-garuda-signed/garuda-secureboot.crt")
 CUSTOM_DB = Path("/var/lib/sbctl/keys/custom/db")
@@ -72,6 +90,12 @@ class Partition(NamedTuple):
 class BootEntry(NamedTuple):
     id: str
     uki: Path
+
+
+class FirmwareEntries(NamedTuple):
+    current: str
+    order: list[str]
+    eac: str | None
 
 
 def color(level: str, text: str) -> str:
@@ -188,6 +212,27 @@ def partition_of(device: str) -> Partition | None:
     return None
 
 
+def partition_number(partition: Partition) -> str:
+    return read(Path("/sys/class/block") / Path(partition.name).name / "partition")
+
+
+def other_root_partitions(root: Partition) -> list[str]:
+    tree = output("lsblk", "-Jpo", "NAME,PARTTYPE", root.disk)
+    partitions = json.loads(tree)["blockdevices"][0].get("children", [])
+
+    return [
+        partition["name"]
+        for partition in partitions
+        if partition["parttype"] == ROOT_PARTITION_TYPE
+        and partition["name"] != root.name
+    ]
+
+
+def has_root_type() -> bool:
+    root = partition_of(mount_source("/"))
+    return root is not None and root.type == ROOT_PARTITION_TYPE
+
+
 def root_encrypted() -> bool:
     return "crypt" in output("lsblk", "-nso", "TYPE", mount_source("/")).split()
 
@@ -241,18 +286,47 @@ def install_problems() -> list[str]:
     root = partition_of(mount_source("/"))
     esp = partition_of(mount_source(str(boot_path())))
 
-    if root is None or root.type != ROOT_PARTITION_TYPE:
-        name = root.name if root else "?"
-        problems.append(
-            f"The root partition {name} does not have the Linux root partition type, so the "
-            "Easy Anti-Cheat entry cannot find it. Installs with Erase disk have it."
-        )
-    elif esp is None or root.disk != esp.disk:
+    if root is None or esp is None or root.disk != esp.disk:
         problems.append(
             "The root partition is not on the disk of the boot partition, so the Easy Anti-Cheat entry cannot find it."
         )
+    elif output("lsblk", "-dno", "PTTYPE", root.disk) != "gpt":
+        problems.append(
+            f"{root.disk} has no GPT partition table, so the Easy Anti-Cheat entry cannot find the root partition."
+        )
+    elif root.type != ROOT_PARTITION_TYPE and (others := other_root_partitions(root)):
+        problems.append(
+            f"{', '.join(others)} already has the Linux root partition type, so the Easy Anti-Cheat "
+            f"entry could start that system instead of the one on {root.name}."
+        )
+
+    if find_eac_entry() is None:
+        free = shutil.disk_usage(boot_path()).free
+        needed = EAC_UKI.stat().st_size + SIGNED_SYSTEMD_BOOT.stat().st_size
+
+        if free < needed:
+            problems.append(
+                f"The boot partition {boot_path()} has {free >> 20} MiB free, the Easy Anti-Cheat entry "
+                f"needs {(needed >> 20) + 1} MiB."
+            )
 
     return problems
+
+
+def set_root_type() -> None:
+    root = partition_of(mount_source("/"))
+    info(f"Setting the Linux root partition type on {root.name}...")
+
+    # sfdisk refuses a disk in use without --no-reread
+    command = ["sfdisk", "--quiet", "--no-reread", "--part-type", root.disk]
+    command += [partition_number(root), ROOT_PARTITION_TYPE]
+    run_visible(command, f"Changing the type of {root.name} failed.")
+    run("udevadm", "trigger", "--settle", "--action=change", root.name)
+
+    if not has_root_type():
+        die(
+            f"{root.name} still has the old partition type. Restart and run this again."
+        )
 
 
 def unsigned_modules() -> list[str]:
@@ -440,8 +514,83 @@ def write_ca() -> None:
     run_visible(convert.split(), f"Converting {GARUDA_CA} failed.")
 
 
+def require_enrollable_keys() -> None:
+    # garuda-secureboot-sdboot has its own check
+    if not uses_grub() or ca_enrolled():
+        return
+
+    status = sbctl_status()
+
+    if status["setup_mode"] or status["installed"]:
+        return
+
+    error(
+        "The firmware is not in Setup Mode, so the Garuda Linux certificate cannot be added. In the firmware "
+        "settings, turn Secure Boot off and delete or reset the Secure Boot keys (often called "
+        '"Clear Secure Boot keys" or "Reset to Setup Mode"), then run this again.'
+    )
+    offer_firmware_settings()
+    sys.exit(1)
+
+
+def grub_signed() -> bool:
+    # garuda-secureboot sets the flag first and installs shim after everything is signed
+    return GRUB_SIGNING_FLAG.exists() and GRUB_SHIM.exists()
+
+
+def request_mok() -> None:
+    # shim drops the request when nobody answers MokManager in time
+    if "is not enrolled" not in output("mokutil", "--test-key", str(GRUB_MOK)):
+        return
+
+    info("Requesting the key of GRUB again...")
+    result = subprocess.run(
+        ["mokutil", "--import", str(GRUB_MOK)],
+        input="garuda\ngaruda\n",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    if result.returncode != 0:
+        die(f"Requesting the key of GRUB failed: {result.stderr.strip()}")
+
+
+def set_up_grub_secure_boot() -> None:
+    if not grub_signed():
+        info("Setting up Secure Boot for GRUB...")
+        run_visible(
+            [GRUB_CLI, "--install"],
+            "Setting up Secure Boot for GRUB failed, see the messages above.",
+        )
+
+        # It also exits with 0 when a question was answered with no
+        if not grub_signed():
+            die("GRUB is not ready for Secure Boot, so nothing else was changed.")
+
+    request_mok()
+
+    status = sbctl_status()
+
+    if not status["setup_mode"]:
+        return
+
+    if not status["installed"]:
+        run_visible(["sbctl", "create-keys"], "Creating the keys failed.")
+
+    write_ca()
+    info("Adding the keys of Microsoft and Garuda Linux to the firmware...")
+    enroll = "sbctl enroll-keys --microsoft --custom --ignore-immutable"
+    run_visible(
+        enroll.split(),
+        "Adding the keys failed. The firmware keys are unchanged.",
+    )
+
+
 def set_up_secure_boot() -> None:
-    if not secure_boot_prepared():
+    if uses_grub():
+        set_up_grub_secure_boot()
+    elif not secure_boot_prepared():
         info("Setting up Secure Boot...")
         run_visible(
             [SDBOOT_CLI, "--install", "--yes"],
@@ -485,6 +634,64 @@ def ensure_eac_entry() -> BootEntry:
     return entry
 
 
+def firmware_entries() -> FirmwareEntries:
+    text = output("efibootmgr")
+    esp = output("lsblk", "-dno", "PARTUUID", mount_source(str(GRUB_ESP)))
+    current = re.search(r"^BootCurrent: (\w{4})$", text, re.MULTILINE)
+    order = re.search(r"^BootOrder: (.+)$", text, re.MULTILINE)
+    entries = re.findall(r"^Boot(\w{4})[* ] .*\t(.*)$", text, re.MULTILINE)
+    eac = [
+        number
+        for number, target in entries
+        if esp.lower() in target.lower()
+        and EAC_LOADER_FIRMWARE_PATH.lower() in target.lower()
+    ]
+
+    return FirmwareEntries(
+        current.group(1) if current else "",
+        order.group(1).split(",") if order else [],
+        eac[0] if eac else None,
+    )
+
+
+def add_to_boot_order() -> None:
+    # Some firmware ignores BootNext for entries outside BootOrder
+    entries = firmware_entries()
+
+    if entries.eac is None or entries.eac in entries.order:
+        return
+
+    # Behind entries that do not start, it would become the default
+    if entries.current not in entries.order:
+        return
+
+    order = ",".join([*entries.order, entries.eac])
+
+    if not succeeds("efibootmgr", "--quiet", "--bootorder", order):
+        warn("Could not add the Easy Anti-Cheat entry to the firmware boot order.")
+
+
+def ensure_eac_loader() -> None:
+    if (
+        not EAC_LOADER.exists()
+        or EAC_LOADER.read_bytes() != SIGNED_SYSTEMD_BOOT.read_bytes()
+    ):
+        info(f"Installing systemd-boot for Easy Anti-Cheat to {EAC_LOADER}...")
+        run_visible(
+            ["install", "-D", "-m644", str(SIGNED_SYSTEMD_BOOT), str(EAC_LOADER)],
+            "Installing systemd-boot failed.",
+        )
+
+    if firmware_entries().eac is None:
+        esp = partition_of(mount_source(str(GRUB_ESP)))
+        create = ["efibootmgr", "--quiet", "--create-only", "--disk", esp.disk]
+        create += ["--part", partition_number(esp), "--label", EAC_LOADER_LABEL]
+        create += ["--loader", EAC_LOADER_FIRMWARE_PATH]
+        run_visible(create, "Adding the firmware boot entry failed.")
+
+    add_to_boot_order()
+
+
 def in_eac_mode() -> bool:
     active = read(Path("/proc/cmdline")).split()
     return all(option in active for option in EAC_OPTIONS)
@@ -519,11 +726,19 @@ def eac_mode_checks() -> list[Check]:
 
 def setup_checks() -> list[Check]:
     has_entry = find_eac_entry() is not None
-
-    return [
+    checks = [
         Check(ca_enrolled(), "The Garuda Linux certificate is in the firmware"),
-        Check(has_entry, "The boot menu has the Easy Anti-Cheat entry"),
+        Check(has_root_type(), "The root partition has the Linux root partition type"),
+        Check(has_entry, "The Easy Anti-Cheat entry is on the boot partition"),
     ]
+
+    if uses_grub():
+        has_loader = EAC_LOADER.exists() and firmware_entries().eac is not None
+        checks.append(
+            Check(has_loader, f'The firmware has the "{EAC_LOADER_LABEL}" entry')
+        )
+
+    return checks
 
 
 def show_checks(checks: list[Check]) -> bool:
@@ -536,7 +751,28 @@ def show_checks(checks: list[Check]) -> bool:
     return all(check.ok for check in checks)
 
 
+def reboot_past_grub() -> None:
+    add_to_boot_order()
+    entry = firmware_entries().eac
+
+    if entry is None:
+        die("The firmware has no Easy Anti-Cheat entry. Run garuda-eac-setup first.")
+
+    run_visible(
+        ["efibootmgr", "--quiet", "--bootnext", entry],
+        "Selecting the Easy Anti-Cheat entry for the next start failed.",
+    )
+
+    if not succeeds("systemctl", "reboot"):
+        run("efibootmgr", "--quiet", "--delete-bootnext")
+        die("Restarting into the Easy Anti-Cheat entry failed.")
+
+
 def reboot_into(entry: BootEntry) -> None:
+    if uses_grub():
+        reboot_past_grub()
+        return
+
     run_visible(
         ["systemctl", "reboot", f"--boot-loader-entry={entry.id}"],
         "Restarting into the Easy Anti-Cheat entry failed.",
@@ -563,17 +799,26 @@ def started_by_systemd_boot() -> bool:
     return loader.startswith("systemd-boot ")
 
 
-def require_systemd_boot() -> None:
+def uses_grub() -> bool:
+    # In Easy Anti-Cheat mode a GRUB system was started by systemd-boot
+    return GRUB_LOADER.exists() and (
+        EAC_LOADER.exists() or not started_by_systemd_boot()
+    )
+
+
+def require_boot_loader() -> None:
     if not Path("/sys/firmware/efi").exists():
         die("Easy Anti-Cheat needs a system that starts with UEFI.")
+
+    if uses_grub():
+        return
 
     if not started_by_systemd_boot() or not succeeds(
         "bootctl", "is-installed", "--graceful"
     ):
         die(
-            "Easy Anti-Cheat mode needs systemd-boot, but this system starts with another boot loader, "
-            "such as GRUB. Reinstall Garuda Linux from a current ISO, which uses systemd-boot, or migrate "
-            "this system to systemd-boot manually. After migrating, restart once before you run this again."
+            "Easy Anti-Cheat mode needs systemd-boot or the GRUB of Garuda Linux in "
+            f"{GRUB_LOADER.parent}, but this system starts with another boot loader."
         )
 
 
@@ -605,19 +850,43 @@ def confirm_eac_mode() -> None:
     success("Everything is ready. Restart normally to leave Easy Anti-Cheat mode.")
 
 
-def describe_setup(missing_driver: str | None) -> None:
+def required_packages() -> list[str]:
+    # The two conflict with each other, so this package cannot depend on them
+    packages = [GRUB_CLI if uses_grub() else SDBOOT_CLI]
+    driver = nvidia_package()
+
+    if driver:
+        packages.append(driver)
+
+    return packages
+
+
+def describe_setup(missing_packages: list[str]) -> None:
+    grub = uses_grub()
     steps = [
-        "turn on Secure Boot support with garuda-secureboot-sdboot, unless that is done",
+        f"turn on Secure Boot support with {GRUB_CLI if grub else SDBOOT_CLI}, unless that is done",
         "add the Garuda Linux certificate to the firmware, so the Easy Anti-Cheat entry starts",
-        "add the Easy Anti-Cheat entry to the boot menu",
     ]
 
-    if missing_driver:
+    if grub:
         steps.append(
-            f"install {missing_driver}, the NVIDIA driver of the Easy Anti-Cheat kernel"
+            f'add systemd-boot as the firmware entry "{EAC_LOADER_LABEL}", only for Easy Anti-Cheat. '
+            "GRUB stays the default"
+        )
+    else:
+        steps.append("add the Easy Anti-Cheat entry to the boot menu")
+
+    if not has_root_type():
+        root = partition_of(mount_source("/"))
+        steps.append(
+            f"change the partition type of {root.name} to Linux root, so the Easy Anti-Cheat entry finds it. "
+            "The data on it is not touched"
         )
 
-    info("This sets up a boot menu entry for games with Easy Anti-Cheat. It will:")
+    if missing_packages:
+        steps.append(f"install {', '.join(missing_packages)}")
+
+    info("This sets up a boot entry for games with Easy Anti-Cheat. It will:")
 
     for step in steps:
         print(f"  - {step}")
@@ -631,16 +900,36 @@ def describe_setup(missing_driver: str | None) -> None:
     warn_us_keymap()
 
 
-def install_driver(package: str) -> None:
-    info(f"Installing {package}...")
+def install_packages(packages: list[str]) -> None:
+    names = " ".join(packages)
+    info(f"Installing {names}...")
     run_visible(
-        ["pacman", "-S", "--needed", "--noconfirm", package],
-        f"Installing {package} failed.",
+        ["pacman", "-S", "--needed", "--noconfirm", *packages],
+        f"Installing {names} failed.",
     )
 
 
+def explain_last_step() -> None:
+    if uses_grub():
+        success(
+            "The setup is done. Last step: turn on Secure Boot in the firmware settings. "
+            "Then run this again to restart into Easy Anti-Cheat mode. The GRUB menu cannot start it."
+        )
+        warn(
+            "If a blue screen (MokManager) shows up at the next start, press a key within 10 seconds and choose "
+            "Enroll MOK. The password is garuda. If you miss it, GRUB does not start with Secure Boot on: "
+            "turn Secure Boot off and run this again."
+        )
+    else:
+        success(
+            "The setup is done. Last step: turn on Secure Boot in the firmware settings. "
+            "Then run this again from the normal entry, or pick the Easy Anti-Cheat entry in the boot menu. "
+            "The boot menu only shows it with Secure Boot and the TPM on."
+        )
+
+
 def set_up() -> None:
-    require_systemd_boot()
+    require_boot_loader()
 
     if in_eac_mode():
         confirm_eac_mode()
@@ -648,26 +937,30 @@ def set_up() -> None:
 
     require_supported_system()
 
-    driver = nvidia_package()
-    missing_driver = driver if driver and not installed(driver) else None
-    describe_setup(missing_driver)
+    require_enrollable_keys()
+
+    missing_packages = [name for name in required_packages() if not installed(name)]
+    describe_setup(missing_packages)
 
     if not ask_consent("Continue?"):
         return
 
-    if missing_driver:
-        install_driver(missing_driver)
+    if missing_packages:
+        install_packages(missing_packages)
 
     set_up_secure_boot()
+
+    if not has_root_type():
+        set_root_type()
+
     prepare_mounts()
     entry = ensure_eac_entry()
 
+    if uses_grub():
+        ensure_eac_loader()
+
     if not sbctl_status()["secure_boot"]:
-        success(
-            "The setup is done. Last step: turn on Secure Boot in the firmware settings. "
-            "Then run this again from the normal entry, or pick the Easy Anti-Cheat entry in the boot menu. "
-            "The boot menu only shows it with Secure Boot and the TPM on."
-        )
+        explain_last_step()
         offer_firmware_settings()
         return
 
@@ -678,7 +971,7 @@ def set_up() -> None:
 
 
 def boot() -> None:
-    require_systemd_boot()
+    require_boot_loader()
 
     if not sbctl_status()["secure_boot"]:
         die(
@@ -694,7 +987,7 @@ def boot() -> None:
 
 
 def show_status() -> None:
-    require_systemd_boot()
+    require_boot_loader()
 
     if in_eac_mode():
         info("This system runs in Easy Anti-Cheat mode.")

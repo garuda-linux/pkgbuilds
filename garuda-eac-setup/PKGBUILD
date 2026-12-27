@@ -1,7 +1,7 @@
 # Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
 
 pkgname=garuda-eac-setup
-pkgver=0.0.3
+pkgver=0.1.0
 pkgrel=1
 pkgdesc='Sets up the Easy Anti-Cheat boot entry of Garuda Linux with Secure Boot'
 arch=(any)
@@ -13,17 +13,30 @@ depends=(
   openssl
   sbsigntools
   util-linux
-  'garuda-secureboot-sdboot>=0.0.3'
-  'garuda-uki-eac>=7.4.0.5-2'
+  sbctl
+  efibootmgr
+  systemd-boot-garuda-signed
+  'garuda-uki-eac>=7.4.0.6-2'
 )
+optdepends=(
+  'garuda-secureboot-sdboot: Secure Boot on systemd-boot installs'
+  'garuda-secureboot: Secure Boot on GRUB installs'
+)
+backup=(etc/default/grub.d/30-garuda-eac-setup.cfg)
 source=(
   garuda-eac-setup
   garuda-eac-setup.desktop
+  95-garuda-eac-setup.hook
+  grub.cfg
 )
-sha256sums=('681c931f5567bfca089977cee7a14f38b7f56976f350c85f984aab379872c71f'
-  'adc9fc53328c970d2642fe8206313aa70622f5c5739c167bb92b6fdfbed54fae')
+sha256sums=('8c46f93d550ddaf795de6c6987f64725d0e975a0f6af123cb71244f4ac2cf928'
+  'adc9fc53328c970d2642fe8206313aa70622f5c5739c167bb92b6fdfbed54fae'
+  '62bbd027280280440dbe0ebd9a2a82bf1102b71290f022ad5341865284df5ea2'
+  '2c36d6dfd60a75a77b4ee409082ae234203039b448ec1c24a64b4b3778775777')
 
 package() {
   install -Dm755 garuda-eac-setup "$pkgdir/usr/bin/garuda-eac-setup"
   install -Dm644 garuda-eac-setup.desktop "$pkgdir/usr/share/applications/garuda-eac-setup.desktop"
+  install -Dm644 95-garuda-eac-setup.hook "$pkgdir/usr/share/libalpm/hooks/95-garuda-eac-setup.hook"
+  install -Dm644 grub.cfg "$pkgdir/etc/default/grub.d/30-garuda-eac-setup.cfg"
 }

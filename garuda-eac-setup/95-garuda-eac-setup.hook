@@ -1,0 +1,10 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/systemd-boot-garuda-signed/systemd-bootx64.efi.signed
+
+[Action]
+Description = Updating the systemd-boot of the Easy Anti-Cheat entry...
+When = PostTransaction
+Exec = /bin/sh -c '[ ! -e /boot/efi/EFI/garuda-eac/systemd-bootx64.efi ] || install -m644 /usr/lib/systemd-boot-garuda-signed/systemd-bootx64.efi.signed /boot/efi/EFI/garuda-eac/systemd-bootx64.efi'
