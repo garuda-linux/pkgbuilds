@@ -40,6 +40,50 @@ if [[ "$(vercmp 11.0.0rc1 "$pkgver")" -gt 0 ]]; then
   )
 
   prepare() {
+    # Without this the boot tree sometimes stays black after the GPU driver replaces simpledrm
+    patch -Np1 -d "$pkgname" <<'PATCH'
+--- a/src/uterm/monitor.c
++++ b/src/uterm/monitor.c
+@@ -512,6 +512,27 @@ static bool monitor_has_drm_device(struct uterm_monitor *mon)
+ 	return false;
+ }
+ 
++/*
++ * The kernel announces a card before its driver has finished registering it.
++ * Until then open() fails with ENODEV. Adding it anyway would make the udev
++ * event that follows a duplicate, and the card would stay unused.
++ */
++static bool can_open_device(struct udev_device *dev)
++{
++	const char *node = udev_device_get_devnode(dev);
++	int fd;
++
++	if (!node)
++		return false;
++
++	fd = open(node, O_RDWR | O_CLOEXEC);
++	if (fd < 0)
++		return false;
++
++	close(fd);
++	return true;
++}
++
+ static void monitor_kernel_uevent(struct ev_fd *fd, int mask, void *data)
+ {
+ 	struct uterm_monitor *mon = data;
+@@ -527,7 +548,8 @@ static void monitor_kernel_uevent(struct ev_fd *fd, int mask, void *data)
+ 		action = udev_device_get_action(kernel_device);
+ 		if (action && !strcmp(action, "remove"))
+ 			monitor_udev_remove(mon, kernel_device);
+-		else if (action && !strcmp(action, "add") && !monitor_has_drm_device(mon))
++		else if (action && !strcmp(action, "add") && !monitor_has_drm_device(mon) &&
++			 can_open_device(kernel_device))
+ 			monitor_udev_add(mon, kernel_device);
+ 		udev_device_unref(kernel_device);
+ 	}
+PATCH
+
     # arch-meson builds with --wrap-mode nodownload, so the crates of Cargo.lock are fetched here
     meson subprojects download --sourcedir "$pkgname"
   }
