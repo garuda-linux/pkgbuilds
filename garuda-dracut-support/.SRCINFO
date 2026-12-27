@@ -1,6 +1,6 @@
 pkgbase = garuda-dracut-support
 	pkgdesc = Dracut support for Garuda Linux
-	pkgver = 1.9.4
+	pkgver = 1.9.5
 	pkgrel = 1
 	install = garuda-dracut-support.install
 	arch = any
@@ -44,6 +44,7 @@ pkgbase = garuda-dracut-support
 
 pkgname = garuda-dracut-support
 	depends = dracut>=108
+	depends = tpm2-tools
 	depends = zstd
 	depends = diffutils
 	optdepends = bootvine: live tree of boot jobs, also in the initrd
