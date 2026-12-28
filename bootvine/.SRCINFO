@@ -1,7 +1,7 @@
 pkgbase = bootvine
 	pkgdesc = Live dependency tree of systemd jobs on the boot console
-	pkgver = 0.5.0
-	pkgrel = 3
+	pkgver = 0.6.0
+	pkgrel = 1
 	url = https://codeberg.org/wvhulle/bootvine
 	arch = x86_64
 	license = GPL-3.0-or-later
@@ -10,9 +10,9 @@ pkgbase = bootvine
 	depends = libgcc
 	optdepends = fontconfig: check the Nerd Font glyphs of the terminal font under kmscon
 	options = !lto
-	source = bootvine-0.5.0.tar.gz::https://codeberg.org/wvhulle/bootvine/archive/v0.5.0.tar.gz
+	source = bootvine-0.6.0.tar.gz::https://codeberg.org/wvhulle/bootvine/archive/v0.6.0.tar.gz
 	source = switch-root-timeout.patch
-	sha256sums = 15bb6d800b3c295dd50cb488933a0a030edbe7e42aaab1a1a87fc9782eeb7763
+	sha256sums = 605e9d40d0e94c6ab9873623eae5e1db8bf9ac3e5a9f1aff48ffc3f98d97eba0
 	sha256sums = 8c995aec0df6cccfaeb88f0caf9c88733ac4cf78566781a40f9f2a4476ef55b0
 
 pkgname = bootvine
