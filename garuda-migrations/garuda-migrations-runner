@@ -233,6 +233,11 @@ apply_migrations() {
 			garudalib_add_update_notice "The ISO version used to install this system had a bug that caused the blur kwin effect to be disabled on Garuda Dr460nized. A fix for this has been applied automatically." || true
 		fi
 	fi
+
+	# Older ISOs (e.g. 250404) leaked this live-only rule into the installed system, so new installs need this too
+	if [[ $(vercmp 4.1.2-1 $1) -gt 0 ]] && [ ! -d "/run/miso" ]; then
+		rm -f /etc/polkit-1/rules.d/49-nopasswd-live.rules
+	fi
 }
 
 # Check whether a Hyprland config is still in the legacy hyprlang format.
