@@ -1,6 +1,6 @@
 pkgbase = garuda-eac-setup
 	pkgdesc = Sets up the Easy Anti-Cheat boot entry of Garuda Linux with Secure Boot
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	url = https://gitlab.com/garuda-linux/pkgbuilds
 	arch = any
@@ -21,7 +21,7 @@ pkgbase = garuda-eac-setup
 	source = garuda-eac-setup.desktop
 	source = 95-garuda-eac-setup.hook
 	source = grub.cfg
-	sha256sums = 8c46f93d550ddaf795de6c6987f64725d0e975a0f6af123cb71244f4ac2cf928
+	sha256sums = 1426fcb7a7acfeb035daece6cdd2606aa17729b7d045d6ea56ccc9c4c97be951
 	sha256sums = adc9fc53328c970d2642fe8206313aa70622f5c5739c167bb92b6fdfbed54fae
 	sha256sums = 62bbd027280280440dbe0ebd9a2a82bf1102b71290f022ad5341865284df5ea2
 	sha256sums = 2c36d6dfd60a75a77b4ee409082ae234203039b448ec1c24a64b4b3778775777

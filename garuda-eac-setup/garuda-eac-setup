@@ -64,6 +64,11 @@ EAC_OPTIONS = (
 NVIDIA_OPEN_PACKAGE = "linux-garuda-eac-nvidia-open"
 NVIDIA_580XX_PACKAGE = "linux-garuda-eac-nvidia-580xx"
 
+SECURE_BOOT_HINT = (
+    "If Secure Boot is turned on in the firmware settings but still shows as off here: "
+    'on ASUS boards, set "OS Type" to "Windows UEFI mode" as well.'
+)
+
 # x86-64 root partition type of the Discoverable Partitions Specification
 ROOT_PARTITION_TYPE = "4f68bce3-e8cd-4db1-96e7-fbcaf984b709"
 FSTAB = Path("/etc/fstab")
@@ -961,6 +966,7 @@ def set_up() -> None:
 
     if not sbctl_status()["secure_boot"]:
         explain_last_step()
+        info(SECURE_BOOT_HINT)
         offer_firmware_settings()
         return
 
@@ -998,6 +1004,9 @@ def show_status() -> None:
 
     all_ok = show_checks(checks)
     problems = hardware_problems() + install_problems()
+
+    if not sbctl_status()["secure_boot"]:
+        info(SECURE_BOOT_HINT)
 
     for problem in problems:
         warn(problem)
