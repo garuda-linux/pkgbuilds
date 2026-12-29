@@ -202,6 +202,12 @@ if [[ ${#packages[@]} -gt 0 ]]; then
     fi
 
     mapfile -t existing_packages < <(comm -12 <(pacman "${PACMAN_PARAMS[@]}" -Slq | sort) <(printf "%s\n" "${packages[@]}" | sort))
+    mapfile -t missing_packages < <(comm -13 <({ pacman "${PACMAN_PARAMS[@]}" -Slq; pacman "${PACMAN_PARAMS[@]}" -Qq; } | sort) <(printf "%s\n" "${packages[@]}" | sort))
+
+    if [[ ${#missing_packages[@]} -gt 0 ]]; then
+        print_error "${RED}Required packages are not in the repositories: ${missing_packages[*]}${RESET}"
+    fi
+
     if [[ ${#existing_packages[@]} -gt 0 ]]; then
         # Packages that are not yet installed
         mapfile -t pending < <(comm -13 <(pacman "${PACMAN_PARAMS[@]}" -Qq | sort) <(printf "%s\n" "${existing_packages[@]}" | sort))

@@ -1,6 +1,6 @@
 pkgbase = garuda-hardware-tool
 	pkgdesc = A tool to manage hardware drivers and configurations in Garuda Linux.
-	pkgver = 1.2.2
+	pkgver = 1.2.3
 	pkgrel = 1
 	install = garuda-hardware-tool.install
 	arch = any
@@ -21,6 +21,6 @@ pkgbase = garuda-hardware-tool
 	replaces = mhwd-db-garuda-git
 	replaces = mhwd-db-garuda
 	source = garuda-hardware-tool
-	sha256sums = 7e1cb9f623f860df2d636be44576e4a743d8a277a0a93a0868cc5c9e35507285
+	sha256sums = 0d595ae939f764cc0d5466610709bf5d90046988a1207075a06dec784747c569
 
 pkgname = garuda-hardware-tool
