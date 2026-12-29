@@ -1575,7 +1575,9 @@ def check_efi_bootmgr() -> HealthCheck:
         if result.exit_code != 0 or not result.stdout.strip():
             return HealthCheckResult(Severity.ERROR)
         expected = "Linux Boot Manager" if systemd_boot_installed() else "Garuda"
-        if result.stdout.strip().lower() != expected.lower():
+
+        # garuda-eac-setup starts "Garuda EAC" once through BootNext on GRUB systems
+        if result.stdout.strip().lower() not in (expected.lower(), "garuda eac"):
             return HealthCheckResult(
                 Severity.LOW,
                 Issue(

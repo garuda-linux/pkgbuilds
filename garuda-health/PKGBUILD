@@ -2,12 +2,12 @@
 
 pkgname=garuda-health
 pkgdesc="The Garuda Linux health checker command"
-pkgver=1.13.0
+pkgver=1.13.1
 pkgrel=1
 arch=(any)
 license=(GPL-3.0-or-later)
 source=(garuda-health)
-sha512sums=(1d59abdaaabdd90f7fcf4e1540cb5ddf59cc72a6b4ccb1fc4684397b5f4b4d2b8c84e5a2ed49145a8339d55bfc562a3ac999350e06e672d4181d21463e690264)
+sha512sums=('9349d1bd738e9557a94edd003a478d5001b6a78bb235a0a846a94d04ded9d3ab2f167e3ab02595cf0762cd760bcf45baf8c4426bb3248603db5a135464875d30')
 
 package() {
   depends=(
