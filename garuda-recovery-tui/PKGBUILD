@@ -1,0 +1,44 @@
+# Maintainer: dr460nf1r3 <root at dr460nf1r3 dot org>
+
+pkgname=garuda-recovery-tui
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="The menu of the Garuda Linux recovery"
+arch=(x86_64)
+url="https://gitlab.com/garuda-linux/applications/garuda-recovery-tui"
+license=(GPL-3.0-or-later)
+depends=(
+  btrfs-progs
+  libgcc
+  glibc
+  kexec-tools
+  systemd
+  util-linux
+)
+makedepends=(
+  cargo
+  cargo-auditable
+  clang
+)
+source=("$pkgname-$pkgver.tar.gz::$url/-/archive/$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=('21d7006c92b7c2205dc7ea1d6762236c96d8abe2e2047095f4c6040115da9e31')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  cargo auditable build --frozen --release
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  cargo test --frozen
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 "${CARGO_TARGET_DIR:-target}/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+}
